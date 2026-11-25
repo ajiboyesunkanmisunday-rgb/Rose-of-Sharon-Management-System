@@ -3341,7 +3341,7 @@ export async function deleteTrainingEvent(
 
 // ─── Online exams ─────────────────────────────────────────────────────────────
 
-export type ExamQuestionType = "OBJECTIVE" | "THEORY";
+export type ExamQuestionType = "OBJECTIVE";
 
 export interface ExamSetupResponse {
   id: string;

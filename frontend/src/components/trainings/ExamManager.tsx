@@ -222,7 +222,7 @@ function QuestionRow({ q, index, locked, onChanged, onDelete }: { q: ExamQuestio
     setSaving(true);
     try {
       if (text.trim() !== q.question) await updateExamQuestionText(q.id, text.trim());
-      if (q.questionType === "OBJECTIVE" && correct && correct !== q.correctOption) await updateExamQuestionCorrectOption(q.id, correct);
+      if (correct && correct !== q.correctOption) await updateExamQuestionCorrectOption(q.id, correct);
       addToast("Question saved.", "success");
       setEditing(false);
       onChanged();
@@ -240,7 +240,6 @@ function QuestionRow({ q, index, locked, onChanged, onDelete }: { q: ExamQuestio
         {editing ? (
           <div className="grid gap-3">
             <textarea rows={2} value={text} onChange={(e) => setText(e.target.value)} className={inputCls} />
-            {q.questionType === "OBJECTIVE" && (
               <fieldset className="grid gap-1 text-sm">
                 <legend className={labelCls}>Correct answer</legend>
                 {q.options?.map((o) => (
@@ -250,7 +249,6 @@ function QuestionRow({ q, index, locked, onChanged, onDelete }: { q: ExamQuestio
                   </label>
                 ))}
               </fieldset>
-            )}
             <div className="flex gap-2">
               <button type="button" onClick={save} disabled={saving} className="rounded-lg bg-[#000080] px-3 py-1.5 text-xs font-semibold text-white disabled:opacity-50">{saving ? "Saving..." : "Save"}</button>
               <button type="button" onClick={() => { setEditing(false); setText(q.question ?? ""); setCorrect(q.correctOption ?? ""); }} className="rounded-lg border border-[#E5E7EB] dark:border-slate-700 px-3 py-1.5 text-xs font-semibold text-[#374151] dark:text-slate-300">Cancel</button>
@@ -259,17 +257,13 @@ function QuestionRow({ q, index, locked, onChanged, onDelete }: { q: ExamQuestio
         ) : (
           <>
             <p className="text-sm text-[#111827] dark:text-slate-100">{q.question}</p>
-            {q.questionType === "OBJECTIVE" ? (
-              <ul className="mt-2 grid gap-1 text-xs">
-                {q.options?.map((o) => (
-                  <li key={o.id} className={o.optionText === q.correctOption ? "font-semibold text-green-700" : "text-[#6B7280]"}>
-                    {o.optionText}{o.optionText === q.correctOption ? " (correct)" : ""}
-                  </li>
-                ))}
-              </ul>
-            ) : (
-              <p className="mt-1 text-xs text-[#6B7280]">Written answer</p>
-            )}
+            <ul className="mt-2 grid gap-1 text-xs">
+              {q.options?.map((o) => (
+                <li key={o.id} className={o.optionText === q.correctOption ? "font-semibold text-green-700" : "text-[#6B7280]"}>
+                  {o.optionText}{o.optionText === q.correctOption ? " (correct)" : ""}
+                </li>
+              ))}
+            </ul>
           </>
         )}
       </div>
@@ -374,7 +368,7 @@ function AddQuestionForm({ examId, existing, onSaved }: { examId: string; existi
     try {
       await createExamQuestions(examId, [{ question: question.trim(), questionType: "OBJECTIVE", options: filled.map((o) => o.text), correctOption: right.text }]);
       const after = await getExamQuestions(examId, 0, 200);
-      if ((after.content?.length ?? 0) <= existing) { setError("The exam system did not keep the question. Please try again."); return; }
+      if ((after.content ?? []).filter((q) => q.questionType === "OBJECTIVE").length <= existing) { setError("The exam system did not keep the question. Please try again."); return; }
       addToast("Question saved.", "success");
       setQuestion("");
       setOptions(BLANK_OPTIONS);
@@ -407,7 +401,6 @@ function AddQuestionForm({ examId, existing, onSaved }: { examId: string; existi
       </fieldset>
       {error && <p role="alert" className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">{error}</p>}
       <button type="button" onClick={save} disabled={saving} className={`${primaryBtn} w-full sm:w-fit`}>{saving ? "Saving..." : "Save question"}</button>
-      <p className="text-xs text-[#6B7280] dark:text-slate-400">Multiple-choice only: the exam system cannot receive written answers yet.</p>
     </div>
   );
 }
@@ -426,7 +419,7 @@ function ExamEditor({ examId, onBack }: { examId: string; onBack: (category?: st
     try {
       const [setups, qs] = await Promise.all([getExamSetups(0, 100), getExamQuestions(examId, 0, 200)]);
       setSetup(setups.content?.find((x) => x.id === examId) ?? null);
-      setQuestions(qs.content ?? []);
+      setQuestions((qs.content ?? []).filter((q) => q.questionType === "OBJECTIVE"));
     } catch (e) {
       addToast(errorText(e, "Could not load the exam."), "error");
     } finally {
