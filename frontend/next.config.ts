@@ -1,7 +1,8 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
-  output: "export",
+  // Static export only for production builds; dev server must serve real UUIDs freely
+  ...(process.env.NODE_ENV === "production" ? { output: "export" } : {}),
   images: {
     unoptimized: true,
   },
