@@ -294,7 +294,7 @@ export default function KanbanBoard({ columns, boardData, onRefresh, loading }: 
       )}
 
       {/* Board */}
-      <div className="flex gap-4 overflow-x-auto pb-4">
+      <div className="flex flex-col gap-4 pb-4 md:flex-row md:overflow-x-auto">
         {columns.map((col) => {
           const colCards  = cards[col.status] ?? [];
           const isColOver = dragOverCol === col.status && !dragOverCard;
@@ -310,7 +310,7 @@ export default function KanbanBoard({ columns, boardData, onRefresh, loading }: 
                   setDragOverCard(null);
                 }
               }}
-              className={`flex min-w-[280px] flex-shrink-0 md:flex-1 flex-col rounded-xl border-2 transition-all ${
+              className={`flex w-full flex-col rounded-xl border-2 transition-all md:w-auto md:min-w-[280px] md:flex-1 ${
                 isColOver
                   ? "border-[#000080] bg-[#E8EAF0] shadow-md"
                   : "border-[#E5E7EB] dark:border-slate-700 bg-[#F3F4F6] dark:bg-slate-700/30"
@@ -401,6 +401,7 @@ function KanbanCard({
         onDragOver={(e) => onCardDragOver(e, card.id, fromStatus)}
         onDrop={(e) => onCardDrop(e, card.id, fromStatus)}
         onDoubleClick={onDoubleClick}
+        onClick={() => { if (window.matchMedia("(max-width: 767px)").matches) onDoubleClick(); }}
         title="Double-click to view / edit"
         className={`group rounded-xl border bg-white dark:bg-slate-800 p-3.5 shadow-sm transition-all cursor-grab active:cursor-grabbing select-none ${
           isMoving
@@ -450,7 +451,8 @@ function KanbanCard({
 
         {/* Hint */}
         <p className="mt-2.5 text-[10px] text-[#C4C9D4] text-right select-none">
-          Double-click to edit
+          <span className="md:hidden">Tap to open</span>
+          <span className="hidden md:inline">Double-click to edit</span>
         </p>
       </div>
 

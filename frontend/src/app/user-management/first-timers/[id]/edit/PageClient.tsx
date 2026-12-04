@@ -117,7 +117,7 @@ export default function EditFirstTimerPage() {
         middleName: middleName || undefined,
         lastName: lastName || undefined,
         sex: gender || undefined,
-        email: email || undefined,
+        // email intentionally omitted — backend rejects email changes for admin accounts
         countryCode: rawCode || undefined,
         phoneNumber: phone || undefined,
         dayOfBirth: dobDay ? Number(dobDay) : undefined,
@@ -217,7 +217,7 @@ export default function EditFirstTimerPage() {
             <PhoneInput label="Mobile Number" code={countryCode} number={phone} onCodeChange={setCountryCode} onNumberChange={setPhone} placeholder="Enter Mobile Number" />
             <div>
               <label className={labelStyles}>Email</label>
-              <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} className={inputStyles} />
+              <input type="email" value={email} readOnly className={`${inputStyles} cursor-not-allowed bg-[#F9FAFB] text-[#9CA3AF] dark:text-slate-400`} title="Email cannot be changed" />
             </div>
             <div>
               <label className={labelStyles}>Gender</label>

@@ -332,7 +332,7 @@ export default function GuestWorkflowPage() {
           </div>
         </div>
       ) : (
-        <div className="flex gap-4 overflow-x-auto pb-4">
+        <div className="flex flex-col gap-4 pb-4 md:flex-row md:overflow-x-auto">
           {COLUMNS.map((col) => {
             const users     = colState[col.status] ?? [];
             const isColOver = dragOverCol === col.status && !dragOverCard;
@@ -348,7 +348,7 @@ export default function GuestWorkflowPage() {
                     setDragOverCard(null);
                   }
                 }}
-                className={`flex min-w-[260px] flex-shrink-0 md:flex-1 flex-col rounded-xl border-2 transition-all ${
+                className={`flex w-full flex-col rounded-xl border-2 transition-all md:w-auto md:min-w-[260px] md:flex-1 ${
                   isColOver
                     ? "border-[#000080] dark:border-indigo-500 bg-[#E8EAF0] dark:bg-indigo-900/20 shadow-md"
                     : "border-[#E5E7EB] dark:border-slate-700 bg-[#F9FAFB] dark:bg-slate-800/50"
