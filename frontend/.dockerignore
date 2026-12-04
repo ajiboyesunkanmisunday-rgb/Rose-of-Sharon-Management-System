@@ -1,0 +1,10 @@
+node_modules
+.next
+out
+.netlify
+.git
+*.tsbuildinfo
+.env
+.env.*
+.DS_Store
+Screenshot*.png

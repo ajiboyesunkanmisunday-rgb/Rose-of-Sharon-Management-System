@@ -1,0 +1,78 @@
+x-cci-build-args: &cci-build-args
+  NEXT_PUBLIC_URL_MAIN: ${NEXT_PUBLIC_URL_MAIN:-https://www.rccgros.org}
+  NEXT_PUBLIC_URL_YOUTH: ${NEXT_PUBLIC_URL_YOUTH:-https://youth.rccgros.org}
+  NEXT_PUBLIC_URL_TRAINING: ${NEXT_PUBLIC_URL_TRAINING:-https://training.rccgros.org}
+  NEXT_PUBLIC_URL_MEDIA: ${NEXT_PUBLIC_URL_MEDIA:-https://media.rccgros.org}
+  ROS_API_ORIGIN: ${CCI_API_ORIGIN:-https://api-prod.rccgros.org}
+
+x-cci-env: &cci-env
+  ROS_API_ORIGIN: ${CCI_API_ORIGIN:-https://api-prod.rccgros.org}
+  ROS_API_EMAIL: ${ROS_API_EMAIL:-}
+  ROS_API_PASSWORD: ${ROS_API_PASSWORD:-}
+
+services:
+  rosms:
+    image: ${DOCKER_NAMESPACE:-techeverywhere}/rosms:${IMAGE_TAG:-latest}
+    build:
+      context: ./frontend
+      args:
+        NEXT_PUBLIC_API_BASE_URL: ${NEXT_PUBLIC_API_BASE_URL:-}
+        NEXT_PUBLIC_IDLE_LOGOUT_MINUTES: ${NEXT_PUBLIC_IDLE_LOGOUT_MINUTES:-}
+    ports:
+      - "${ROSMS_PORT:-3000}:8080"
+    environment:
+      ROS_API_ORIGIN: ${ROSMS_API_ORIGIN:-https://api-prod.rccgros.org}
+      IMAGE_PROXY_ALLOWED_HOSTS: ${IMAGE_PROXY_ALLOWED_HOSTS:-}
+    restart: unless-stopped
+
+  cci-main:
+    image: ${DOCKER_NAMESPACE:-techeverywhere}/cci-main:${IMAGE_TAG:-latest}
+    build:
+      context: ./cci-web
+      dockerfile: apps/main/Dockerfile
+      args:
+        <<: *cci-build-args
+    ports:
+      - "${CCI_MAIN_PORT:-3002}:3000"
+    environment:
+      <<: *cci-env
+    restart: unless-stopped
+
+  cci-youth:
+    image: ${DOCKER_NAMESPACE:-techeverywhere}/cci-youth:${IMAGE_TAG:-latest}
+    build:
+      context: ./cci-web
+      dockerfile: apps/youth/Dockerfile
+      args:
+        <<: *cci-build-args
+    ports:
+      - "${CCI_YOUTH_PORT:-3003}:3000"
+    environment:
+      <<: *cci-env
+    restart: unless-stopped
+
+  cci-training:
+    image: ${DOCKER_NAMESPACE:-techeverywhere}/cci-training:${IMAGE_TAG:-latest}
+    build:
+      context: ./cci-web
+      dockerfile: apps/training/Dockerfile
+      args:
+        <<: *cci-build-args
+    ports:
+      - "${CCI_TRAINING_PORT:-3004}:3000"
+    environment:
+      <<: *cci-env
+    restart: unless-stopped
+
+  cci-media:
+    image: ${DOCKER_NAMESPACE:-techeverywhere}/cci-media:${IMAGE_TAG:-latest}
+    build:
+      context: ./cci-web
+      dockerfile: apps/media/Dockerfile
+      args:
+        <<: *cci-build-args
+    ports:
+      - "${CCI_MEDIA_PORT:-3005}:3000"
+    environment:
+      <<: *cci-env
+    restart: unless-stopped

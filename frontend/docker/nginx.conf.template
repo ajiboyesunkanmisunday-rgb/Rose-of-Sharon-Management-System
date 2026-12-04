@@ -1,0 +1,148 @@
+worker_processes auto;
+pid /tmp/nginx.pid;
+error_log /dev/stderr warn;
+
+events {
+    worker_connections 1024;
+}
+
+http {
+    include /etc/nginx/mime.types;
+    default_type application/octet-stream;
+
+    access_log /dev/stdout;
+    sendfile on;
+    tcp_nopush on;
+    keepalive_timeout 65;
+    client_max_body_size 25m;
+
+    # Non-root writable temp directories
+    client_body_temp_path /tmp/nginx-client-body;
+    proxy_temp_path /tmp/nginx-proxy;
+    fastcgi_temp_path /tmp/nginx-fastcgi;
+    uwsgi_temp_path /tmp/nginx-uwsgi;
+    scgi_temp_path /tmp/nginx-scgi;
+
+    gzip on;
+    gzip_vary on;
+    gzip_min_length 1024;
+    gzip_types text/plain text/css application/javascript application/json image/svg+xml text/xml;
+
+    server {
+        listen 8080;
+        server_name _;
+        root /app/out;
+        index index.html;
+
+        add_header X-Content-Type-Options "nosniff" always;
+        add_header Referrer-Policy "strict-origin-when-cross-origin" always;
+        add_header X-Frame-Options "SAMEORIGIN" always;
+
+        # Root redirects to /login/ because static export emits no root index.html
+        location = / {
+            return 302 /login/;
+        }
+
+        # Strip browser Origin/Referer so backend CORS rules do not reject PATCH/PUT/DELETE
+        location /api/ {
+            proxy_pass ${API_UPSTREAM};
+            proxy_http_version 1.1;
+            proxy_ssl_server_name on;
+            proxy_set_header Host ${API_HOST};
+            proxy_set_header Origin "";
+            proxy_set_header Referer "";
+            proxy_set_header Sec-Fetch-Site "";
+            proxy_set_header Sec-Fetch-Mode "";
+            proxy_set_header Sec-Fetch-Dest "";
+            proxy_set_header X-Forwarded-Host "";
+            proxy_set_header X-Real-IP $remote_addr;
+            proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+            proxy_set_header X-Forwarded-Proto $scheme;
+            proxy_connect_timeout 15s;
+            proxy_read_timeout 60s;
+            proxy_send_timeout 60s;
+        }
+
+        # Same-origin proxy for DigitalOcean Spaces photos used during document export
+        location = /.netlify/functions/image-proxy {
+            proxy_pass http://127.0.0.1:3099;
+            proxy_http_version 1.1;
+            proxy_set_header Host $host;
+            proxy_read_timeout 20s;
+        }
+
+        location ^~ /_next/static/ {
+            add_header Cache-Control "public, max-age=31536000, immutable";
+            try_files $uri =404;
+        }
+
+        location ~* \.(?:svg|png|jpg|jpeg|webp|ico)$ {
+            add_header Cache-Control "public, max-age=86400, stale-while-revalidate=604800";
+            try_files $uri =404;
+        }
+
+        location / {
+            try_files $uri $uri/index.html @dynamic_routes;
+        }
+
+        # Static export pre-builds one ID per [id] route; rewrite real UUID paths to it
+        location @dynamic_routes {
+            rewrite ^/user-management/members/[^/]+/edit/?$ /user-management/members/m-1/edit/index.html last;
+            rewrite ^/user-management/members/[^/]+/link-spouse/?$ /user-management/members/m-1/link-spouse/index.html last;
+            rewrite ^/user-management/members/[^/]+/?$ /user-management/members/m-1/index.html last;
+
+            rewrite ^/user-management/e-members/[^/]+/edit/?$ /user-management/e-members/em-1/edit/index.html last;
+            rewrite ^/user-management/e-members/[^/]+/?$ /user-management/e-members/em-1/index.html last;
+
+            rewrite ^/user-management/first-timers/[^/]+/edit/?$ /user-management/first-timers/ft-1/edit/index.html last;
+            rewrite ^/user-management/first-timers/[^/]+/?$ /user-management/first-timers/ft-1/index.html last;
+
+            rewrite ^/user-management/second-timers/[^/]+/edit/?$ /user-management/second-timers/st-1/edit/index.html last;
+            rewrite ^/user-management/second-timers/[^/]+/?$ /user-management/second-timers/st-1/index.html last;
+
+            rewrite ^/user-management/new-converts/[^/]+/edit/?$ /user-management/new-converts/nc-1/edit/index.html last;
+            rewrite ^/user-management/new-converts/[^/]+/?$ /user-management/new-converts/nc-1/index.html last;
+
+            rewrite ^/event-management/[^/]+/edit/?$ /event-management/ev-1/edit/index.html last;
+            rewrite ^/event-management/[^/]+/?$ /event-management/ev-1/index.html last;
+            rewrite ^/events/[^/]+/check-in/?$ /events/ev-1/check-in/index.html last;
+
+            rewrite ^/celebrations/[^/]+/edit/?$ /celebrations/cel-1/edit/index.html last;
+            rewrite ^/celebrations/[^/]+/?$ /celebrations/cel-1/index.html last;
+
+            rewrite ^/settings/groups/[^/]+/edit/?$ /settings/groups/grp-1/edit/index.html last;
+            rewrite ^/settings/groups/[^/]+/?$ /settings/groups/grp-1/index.html last;
+            rewrite ^/settings/roles/[^/]+/edit/?$ /settings/roles/role-1/edit/index.html last;
+
+            rewrite ^/workflows/active/[^/]+/?$ /workflows/active/aw-1/index.html last;
+            rewrite ^/workflows/templates/[^/]+/edit/?$ /workflows/templates/wft-1/edit/index.html last;
+
+            rewrite ^/prayer-requests/[^/]+/?$ /prayer-requests/pr-1/index.html last;
+            rewrite ^/media/[^/]+/?$ /media/med-1/index.html last;
+
+            rewrite ^/requests/[^/]+/edit/?$ /requests/req-1/edit/index.html last;
+            rewrite ^/requests/[^/]+/?$ /requests/req-1/index.html last;
+
+            rewrite ^/directory/[^/]+/edit/?$ /directory/dir-1/edit/index.html last;
+            rewrite ^/directory/[^/]+/?$ /directory/dir-1/index.html last;
+
+            rewrite ^/calendar/events/[^/]+/edit/?$ /calendar/events/cal-1/edit/index.html last;
+            rewrite ^/calendar/events/[^/]+/?$ /calendar/events/cal-1/index.html last;
+
+            rewrite ^/communication/messages/[^/]+/?$ /communication/messages/msg-1/index.html last;
+            rewrite ^/communication/templates/[^/]+/edit/?$ /communication/templates/wft-1/edit/index.html last;
+
+            rewrite ^/trainings/courses/[^/]+/edit/?$ /trainings/courses/course-1/edit/index.html last;
+            rewrite ^/trainings/courses/[^/]+/?$ /trainings/courses/course-1/index.html last;
+            rewrite ^/trainings/schedules/[^/]+/edit/?$ /trainings/schedules/sch-1/edit/index.html last;
+            rewrite ^/trainings/schedules/[^/]+/?$ /trainings/schedules/sch-1/index.html last;
+
+            rewrite ^/voting/[^/]+/?$ /voting/fotm-1/index.html last;
+            rewrite ^/marketplace/[^/]+/?$ /marketplace/product-1/index.html last;
+
+            return 404;
+        }
+
+        error_page 404 /404.html;
+    }
+}
