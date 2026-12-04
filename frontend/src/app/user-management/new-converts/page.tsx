@@ -18,6 +18,8 @@ import {
   getNewConverts,
   searchNewConverts,
   deleteNewConvertsBulk,
+  bulkCreateNewConverts,
+  getEvents,
   addCallReport,
   addVisitReport,
   updateBelieversClass,
@@ -25,6 +27,7 @@ import {
   toBelieverClassStage,
   markUserAsInactive,
   type NewConvertResponse,
+  type SetupNewConvertRequest,
 } from "@/lib/api";
 import { PUBLIC_FORMS } from "@/lib/publicForms";
 import { toCSV, downloadCSV } from "@/lib/csv";
@@ -39,6 +42,47 @@ type BelieversClassFilter = (typeof BELIEVERS_CLASSES)[number];
 
 function fullName(u: NewConvertResponse): string {
   return [u.firstName, u.middleName, u.lastName].filter(Boolean).join(" ");
+}
+
+// CSV header → SetupNewConvertRequest field. Headers are normalized to
+// lowercase alphanumeric before lookup, so "First Name", "first_name" and
+// "FIRSTNAME" all match.
+const IMPORT_HEADER_ALIASES: Record<string, string> = {
+  firstname: "firstName",
+  middlename: "middleName",
+  lastname: "lastName",
+  surname: "lastName",
+  gender: "sex",
+  sex: "sex",
+  countrycode: "countryCode",
+  dialcode: "countryCode",
+  phonecode: "countryCode",
+  phone: "phoneNumber",
+  phonenumber: "phoneNumber",
+  mobile: "phoneNumber",
+  telephone: "phoneNumber",
+  tel: "phoneNumber",
+  email: "email",
+  emailaddress: "email",
+  serviceattended: "service",
+  service: "service",
+  eventid: "service",
+  servicename: "service",
+  event: "service",
+  eventname: "service",
+  eventtitle: "service",
+  address: "street",
+  street: "street",
+  streetaddress: "street",
+  city: "city",
+  state: "state",
+  country: "country",
+};
+
+const IMPORT_EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+function normalizeImportKey(value: string): string {
+  return value.toLowerCase().replace(/[^a-z0-9]/g, "");
 }
 
 export default function NewConvertsPage() {
@@ -257,6 +301,108 @@ export default function NewConvertsPage() {
     } finally {
       setActionLoading(false);
     }
+  };
+
+  const handleBulkImport = async (rows: Record<string, string>[]) => {
+    if (rows.length === 0) throw new Error("No data rows found in the CSV file.");
+
+    // Map each CSV header to a request field; unmapped columns are ignored.
+    const fieldByHeader = new Map<string, string>();
+    let hasServiceColumn = false;
+    Object.keys(rows[0]).forEach((header) => {
+      const field = IMPORT_HEADER_ALIASES[normalizeImportKey(header)];
+      if (!field) return;
+      fieldByHeader.set(header, field);
+      if (field === "service") hasServiceColumn = true;
+    });
+
+    const mappedRows = rows.map((row) => {
+      const mapped: Record<string, string> = {};
+      fieldByHeader.forEach((field, header) => {
+        const value = (row[header] ?? "").trim();
+        if (value && mapped[field] === undefined) mapped[field] = value;
+      });
+      return mapped;
+    });
+
+    // Resolve service names to event IDs when the CSV carries a service column.
+    const eventIdsByName = new Map<string, string>();
+    if (hasServiceColumn) {
+      const events = (await getEvents(0, 200)).content ?? [];
+      events.forEach((ev) => {
+        if (!ev.id) return;
+        eventIdsByName.set(normalizeImportKey(ev.id), ev.id);
+        [ev.title, ev.topic].forEach((label) => {
+          if (label) eventIdsByName.set(normalizeImportKey(label), ev.id);
+        });
+      });
+    }
+
+    const payload: SetupNewConvertRequest[] = [];
+    const rowErrors: string[] = [];
+
+    mappedRows.forEach((m, idx) => {
+      const rowNum = idx + 2; // row 1 is the CSV header
+      const firstName = m.firstName ?? "";
+      const lastName = m.lastName ?? "";
+      const countryCode = m.countryCode?.replace(/\D/g, "") ?? "";
+      const phoneNumber = m.phoneNumber?.replace(/\D/g, "") ?? "";
+      const rawSex = (m.sex ?? "").toUpperCase();
+      const sex = rawSex === "M" ? "MALE" : rawSex === "F" ? "FEMALE" : rawSex;
+      if (!firstName) rowErrors.push(`Row ${rowNum}: missing first name`);
+      if (!lastName) rowErrors.push(`Row ${rowNum}: missing last name`);
+      if (!countryCode) rowErrors.push(`Row ${rowNum}: missing country code`);
+      if (!phoneNumber) rowErrors.push(`Row ${rowNum}: missing phone number`);
+      if (!sex) rowErrors.push(`Row ${rowNum}: missing gender`);
+      if (sex && sex !== "MALE" && sex !== "FEMALE") {
+        rowErrors.push(`Row ${rowNum}: gender must be Male or Female`);
+      }
+      if (m.email && !IMPORT_EMAIL_RE.test(m.email)) {
+        rowErrors.push(`Row ${rowNum}: invalid email "${m.email}"`);
+      }
+
+      let eventId: string | undefined;
+      const service = m.service;
+      if (service) {
+        eventId = eventIdsByName.get(normalizeImportKey(service));
+        if (!eventId) {
+          rowErrors.push(`Row ${rowNum}: no event found matching "${service}"`);
+        }
+      } else {
+        rowErrors.push(`Row ${rowNum}: missing service attended`);
+      }
+
+      payload.push({
+        firstName: firstName || undefined,
+        middleName: m.middleName || undefined,
+        lastName: lastName || undefined,
+        countryCode: countryCode || undefined,
+        phoneNumber: phoneNumber || undefined,
+        email: m.email || undefined,
+        sex: sex || undefined,
+        street: m.street || undefined,
+        city: m.city || undefined,
+        state: m.state || undefined,
+        country: m.country || undefined,
+        eventId,
+      });
+    });
+
+    if (rowErrors.length > 0) {
+      const shown = rowErrors.slice(0, 10).join("\n");
+      const extra = rowErrors.length > 10 ? `\n…and ${rowErrors.length - 10} more` : "";
+      throw new Error(`Fix these rows and try again:\n${shown}${extra}`);
+    }
+
+    const res = await bulkCreateNewConverts(payload);
+    if (res && res.success === false) {
+      throw new Error(res.message || "Bulk import failed.");
+    }
+    setActionError("");
+    setSearch("");
+    setActiveSearch("");
+    setCurrentPage(1);
+    await fetchConverts(1);
   };
 
   const handleExport = () => {
@@ -608,13 +754,10 @@ export default function NewConvertsPage() {
       <BulkImportModal
         isOpen={showBulkImportModal}
         onClose={() => setShowBulkImportModal(false)}
-        onImport={(rows) => {
-          console.log("Bulk import New Converts:", rows);
-          setShowBulkImportModal(false);
-        }}
+        onImport={handleBulkImport}
         module="New Converts"
         templateHeaders={["firstName","middleName","lastName","gender","countryCode","phone","email","serviceAttended","address"]}
-        templateSampleRow={["Sam","","Taylor","Male","+1","5551234567","sam@example.com","Sunday Service","123 Main St"]}
+        templateSampleRow={["Sam","","Taylor","MALE","234","5551234567","sam@example.com","Sunday Service","123 Main St"]}
       />
 
       <QRCodeModal

@@ -8,7 +8,7 @@ import { toCSV, downloadCSV } from "@/lib/csv";
 interface BulkImportModalProps {
   isOpen: boolean;
   onClose: () => void;
-  onImport: (rows: Record<string, string>[]) => void;
+  onImport: (rows: Record<string, string>[]) => void | Promise<void>;
   module: "Members" | "E-Members" | "First Timers" | "Second Timers" | "New Converts";
   templateHeaders: string[];
   templateSampleRow: string[];
@@ -80,15 +80,19 @@ export default function BulkImportModal({
   const [fileName, setFileName] = useState<string>("");
   const [parsedRows, setParsedRows] = useState<Record<string, string>[]>([]);
   const [error, setError] = useState<string>("");
+  const [importError, setImportError] = useState<string>("");
+  const [submitting, setSubmitting] = useState(false);
 
   const reset = () => {
     setFileName("");
     setParsedRows([]);
     setError("");
+    setImportError("");
     if (fileInputRef.current) fileInputRef.current.value = "";
   };
 
   const handleClose = () => {
+    if (submitting) return;
     reset();
     onClose();
   };
@@ -141,10 +145,18 @@ export default function BulkImportModal({
     reader.readAsText(file);
   };
 
-  const handleImport = () => {
-    onImport(parsedRows);
-    reset();
-    onClose();
+  const handleImport = async () => {
+    setSubmitting(true);
+    setImportError("");
+    try {
+      await onImport(parsedRows);
+      reset();
+      onClose();
+    } catch (err) {
+      setImportError(err instanceof Error ? err.message : "Import failed. Please try again.");
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   return (
@@ -188,18 +200,19 @@ export default function BulkImportModal({
             </p>
           )}
           {error && <p className="mt-2 text-sm text-red-600">{error}</p>}
+          {importError && <p className="mt-2 text-sm text-red-600">{importError}</p>}
         </div>
 
         <div className="flex items-center justify-end gap-3 pt-2">
-          <Button variant="secondary" onClick={handleClose}>
+          <Button variant="secondary" onClick={handleClose} disabled={submitting}>
             Cancel
           </Button>
           <Button
             variant="primary"
             onClick={handleImport}
-            disabled={parsedRows.length === 0}
+            disabled={parsedRows.length === 0 || submitting}
           >
-            Import
+            {submitting ? "Importing…" : "Import"}
           </Button>
         </div>
       </div>
