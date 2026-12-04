@@ -618,7 +618,7 @@ export interface CreateEMemberRequest {
   phoneNumber: string;
   countryCode: string;
   state?: string;
-  country?: string;
+  country: string;
   sex?: string;
   dayOfBirth?: number;
   monthOfBirth?: number;
@@ -634,8 +634,6 @@ export interface CreateEMemberRequest {
   dayOfWedding?: number;
   monthOfWedding?: number;
   yearOfWedding?: number;
-  street?: string;
-  city?: string;
 }
 
 export async function getEMembers(

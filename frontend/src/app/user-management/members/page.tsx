@@ -20,6 +20,7 @@ import {
   markUserAsInactive,
   type UserResponse,
 } from "@/lib/api";
+import { PUBLIC_FORMS } from "@/lib/publicForms";
 import { toCSV, downloadCSV } from "@/lib/csv";
 import { SkeletonRow } from "@/components/ui/Skeleton";
 import { useAssignSuperAdmin } from "@/hooks/member/useAssignSuperAdmin";
@@ -705,7 +706,7 @@ export default function MembersPage() {
       <QRCodeModal
         isOpen={showQRCodeModal}
         onClose={() => setShowQRCodeModal(false)}
-        value="/register/member"
+        value={PUBLIC_FORMS.member}
         title="Member Registration QR Code"
       />
       <DeleteConfirmModal

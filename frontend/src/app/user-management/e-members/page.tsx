@@ -20,6 +20,7 @@ import {
   markUserAsInactive,
   type UserResponse,
 } from "@/lib/api";
+import { PUBLIC_FORMS } from "@/lib/publicForms";
 import { toCSV, downloadCSV } from "@/lib/csv";
 import { UserCheck } from "lucide-react";
 import UserAvatar from "@/components/ui/UserAvatar";
@@ -446,7 +447,7 @@ export default function EMembersPage() {
       <QRCodeModal
         isOpen={showQRCodeModal}
         onClose={() => setShowQRCodeModal(false)}
-        value="/register/e-member"
+        value={PUBLIC_FORMS.eMember}
         title="E-Member Registration QR Code"
       />
       <DeleteConfirmModal

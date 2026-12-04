@@ -26,6 +26,7 @@ import {
   markUserAsInactive,
   type NewConvertResponse,
 } from "@/lib/api";
+import { PUBLIC_FORMS } from "@/lib/publicForms";
 import { toCSV, downloadCSV } from "@/lib/csv";
 import { Sparkles } from "lucide-react";
 import UserAvatar from "@/components/ui/UserAvatar";
@@ -619,7 +620,7 @@ export default function NewConvertsPage() {
       <QRCodeModal
         isOpen={showQRCodeModal}
         onClose={() => setShowQRCodeModal(false)}
-        value="/register/new-convert"
+        value={PUBLIC_FORMS.newConvert}
         title="New Convert Registration QR Code"
       />
 

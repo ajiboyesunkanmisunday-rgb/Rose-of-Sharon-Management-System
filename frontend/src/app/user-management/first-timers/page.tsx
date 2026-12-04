@@ -25,6 +25,7 @@ import {
   markUserAsInactive,
   type UserResponse,
 } from "@/lib/api";
+import { PUBLIC_FORMS } from "@/lib/publicForms";
 import { toCSV, downloadCSV } from "@/lib/csv";
 import { UserPlus } from "lucide-react";
 import UserAvatar from "@/components/ui/UserAvatar";
@@ -706,7 +707,7 @@ export default function FirstTimersPage() {
       <QRCodeModal
         isOpen={showQRCodeModal}
         onClose={() => setShowQRCodeModal(false)}
-        value="/register/first-timer"
+        value={PUBLIC_FORMS.firstTimer}
         title="First Timer Registration QR Code"
       />
 

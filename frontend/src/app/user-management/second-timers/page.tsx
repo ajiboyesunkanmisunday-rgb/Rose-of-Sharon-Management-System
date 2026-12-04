@@ -25,6 +25,7 @@ import {
   markUserAsInactive,
   type UserResponse,
 } from "@/lib/api";
+import { PUBLIC_FORMS } from "@/lib/publicForms";
 import { toCSV, downloadCSV } from "@/lib/csv";
 import { Users2 } from "lucide-react";
 import UserAvatar from "@/components/ui/UserAvatar";
@@ -697,7 +698,7 @@ export default function SecondTimersPage() {
       <QRCodeModal
         isOpen={showQRCodeModal}
         onClose={() => setShowQRCodeModal(false)}
-        value="/register/second-timer"
+        value={PUBLIC_FORMS.secondTimer}
         title="Second Timer Registration QR Code"
       />
 
