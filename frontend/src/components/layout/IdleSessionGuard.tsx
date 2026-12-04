@@ -9,7 +9,7 @@ const IDLE_MINUTES = Number(process.env.NEXT_PUBLIC_IDLE_LOGOUT_MINUTES) > 0
 const IDLE_MS = IDLE_MINUTES * 60_000;
 const WARNING_MS = Math.min(60_000, IDLE_MS / 2);
 const ACTIVITY_KEY = "rosms_last_activity";
-const ACTIVITY_EVENTS = ["pointerdown", "keydown", "scroll", "touchstart", "wheel"] as const;
+const ACTIVITY_EVENTS = ["pointerdown", "keydown", "mousemove", "scroll", "touchstart", "wheel"] as const;
 
 const RING_RADIUS = 52;
 const RING_LENGTH = 2 * Math.PI * RING_RADIUS;

@@ -3,7 +3,7 @@
 import { useState, useEffect } from "react";
 import Modal from "@/components/ui/Modal";
 import Button from "@/components/ui/Button";
-import { UserCog, ShieldCheck } from "lucide-react";
+import { UserCog } from "lucide-react";
 import {
   getRoles,
   type AdminResponse,
@@ -40,12 +40,13 @@ export default function ReassignRoleModal({
     }
 
     getRoles(0, 100).then((res) => {
-      setRoles(res.content ?? []);
+      const list = res.content ?? [];
+      setRoles(list);
+      if (admin?.roleId) {
+        const match = list.find((r) => r.id === admin.roleId);
+        setSelectedRoleId(match ? admin.roleId : "");
+      }
     });
-    
-    if (admin) {
-      setSelectedRoleId(admin.roleId || "");
-    }
   }, [isOpen, admin]);
 
   const handleConfirm = () => {
@@ -96,7 +97,6 @@ export default function ReassignRoleModal({
             className={inputClass}
           >
             <option value="">Select a role</option>
-            <option value="SUPER_ADMIN">Super Admin</option>
             {roles.map((r) => (
               <option key={r.id} value={r.id}>
                 {r.name}
@@ -116,7 +116,7 @@ export default function ReassignRoleModal({
             variant="primary"
             onClick={handleConfirm}
             disabled={isLoading || !selectedRoleId}
-            icon={selectedRoleId === "SUPER_ADMIN" ? <ShieldCheck className="h-4 w-4" /> : <UserCog className="h-4 w-4" />}
+            icon={<UserCog className="h-4 w-4" />}
           >
             {isLoading ? "Updating..." : "Update Role"}
           </Button>

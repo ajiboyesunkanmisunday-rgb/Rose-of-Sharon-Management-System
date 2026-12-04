@@ -48,7 +48,6 @@ export default function EditEMemberPage() {
   const [spouse, setSpouse] = useState<SpouseData | null>(null);
   const [showSpouseModal, setShowSpouseModal] = useState(false);
   // Store fields not shown in form so they are preserved on update
-  const [storedEmail, setStoredEmail]           = useState("");
   const [storedSex, setStoredSex]               = useState("");
   const [storedCountry, setStoredCountry]       = useState("");
   const [storedState, setStoredState]           = useState("");
@@ -85,7 +84,6 @@ export default function EditEMemberPage() {
       if (u.dayOfBirth && u.monthOfBirth && u.yearOfBirth) {
         setDateOfBirth(`${u.yearOfBirth}-${String(u.monthOfBirth).padStart(2, "0")}-${String(u.dayOfBirth).padStart(2, "0")}`);
       }
-      setStoredEmail(u.email ?? "");
       setStoredSex(u.sex ?? "");
       setStoredCountry(u.country ?? "");
       setStoredState(u.state ?? "");
@@ -122,13 +120,11 @@ export default function EditEMemberPage() {
         firstName: firstName || undefined,
         middleName: middleName || undefined,
         lastName: lastName || undefined,
-        // email intentionally omitted — backend rejects email changes for admin accounts
+        email: email || undefined,
         phoneNumber: phone || undefined,
         countryCode: rawCode || undefined,
         maritalStatus: maritalStatus || undefined,
         serviceAttended: serviceAttended || undefined,
-        // Preserved fields — not shown in form but must be passed back to prevent backend clearing them
-        email: storedEmail || undefined,
         sex: storedSex || undefined,
         country: storedCountry || undefined,
         state: storedState || undefined,
@@ -248,9 +244,8 @@ export default function EditEMemberPage() {
               <input
                 type="email"
                 value={email}
-                readOnly
-                className={`${inputStyles} cursor-not-allowed bg-[#F9FAFB] text-[#9CA3AF] dark:text-slate-400`}
-                title="Email cannot be changed"
+                onChange={(e) => setEmail(e.target.value)}
+                className={inputStyles}
               />
             </div>
 

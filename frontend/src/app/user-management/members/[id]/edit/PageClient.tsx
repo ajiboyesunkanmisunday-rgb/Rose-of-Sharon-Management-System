@@ -96,7 +96,7 @@ export default function EditMemberPage() {
       await updateMember(id, {
         firstName: firstName || undefined,
         lastName: lastName || undefined,
-        // email is intentionally omitted — backend rejects email changes for admin accounts
+        email: email || undefined,
         phoneNumber: phone || undefined,
         sex: gender || undefined,
         dayOfBirth: dobDay ? Number(dobDay) : undefined,
@@ -228,15 +228,14 @@ export default function EditMemberPage() {
                   )}
                 </div>
 
-                {/* Email — display only, not sent on update */}
+                {/* Email */}
                 <div>
                   <label className={labelStyles}>Email</label>
                   <input
                     type="email"
                     value={email}
-                    readOnly
-                    className={`${inputStyles} cursor-not-allowed bg-[#F9FAFB] text-[#9CA3AF] dark:text-slate-400`}
-                    title="Email cannot be changed"
+                    onChange={(e) => setEmail(e.target.value)}
+                    className={inputStyles}
                   />
                 </div>
 
