@@ -619,7 +619,7 @@ export default function NewConvertsPage() {
       <QRCodeModal
         isOpen={showQRCodeModal}
         onClose={() => setShowQRCodeModal(false)}
-        value="/user-management/new-converts/add"
+        value="/register/new-convert"
         title="New Convert Registration QR Code"
       />
 

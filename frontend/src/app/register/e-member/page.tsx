@@ -3,6 +3,7 @@
 import Image from "next/image";
 import { useState } from "react";
 import { createEMember } from "@/lib/api";
+import { DayMonthSelect, GenderSelect, MaritalStatusSelect, PARTIAL_ADDRESS_MESSAGE, localPhone, wholeAddress } from "@/components/register/fields";
 
 const inputClass =
   "w-full rounded-lg border border-[#E5E7EB] dark:border-slate-700 px-4 py-3 text-sm focus:border-[#000080] focus:ring-1 focus:ring-[#000080] outline-none";
@@ -49,8 +50,14 @@ export default function EMemberRegisterPage() {
     countryCode: "+234",
     phoneNumber: "",
     gender: "",
+    dobDay: "",
+    dobMonth: "",
+    weddingDay: "",
+    weddingMonth: "",
     country: "",
     state: "",
+    street: "",
+    city: "",
     maritalStatus: "",
     occupation: "",
   });
@@ -68,6 +75,8 @@ export default function EMemberRegisterPage() {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
+    const address = wholeAddress(formData);
+    if (!address) { setError(PARTIAL_ADDRESS_MESSAGE); return; }
     setLoading(true);
 
     try {
@@ -76,11 +85,15 @@ export default function EMemberRegisterPage() {
         middleName: formData.middleName || undefined,
         lastName: formData.lastName,
         email: formData.email,
-        phoneNumber: formData.phoneNumber,
-        countryCode: formData.countryCode,
+        phoneNumber: localPhone(formData.phoneNumber),
+        dayOfBirth: Number(formData.dobDay),
+        monthOfBirth: Number(formData.dobMonth),
+        ...(formData.maritalStatus === "MARRIED"
+          ? { dayOfWedding: Number(formData.weddingDay), monthOfWedding: Number(formData.weddingMonth) }
+          : {}),
+        countryCode: formData.countryCode.replace(/\D/g, ""),
         sex: formData.gender || undefined,
-        country: formData.country,
-        state: formData.state || undefined,
+        ...address,
         maritalStatus: formData.maritalStatus || undefined,
         occupation: formData.occupation || undefined,
       });
@@ -144,8 +157,14 @@ export default function EMemberRegisterPage() {
                 countryCode: "+234",
                 phoneNumber: "",
                 gender: "",
+                dobDay: "",
+                dobMonth: "",
+                weddingDay: "",
+                weddingMonth: "",
                 country: "",
                 state: "",
+                street: "",
+                city: "",
                 maritalStatus: "",
                 occupation: "",
               });
@@ -301,33 +320,26 @@ export default function EMemberRegisterPage() {
                 />
               </div>
             </div>
-            <div>
-              <label className={labelClass}>Gender</label>
-              <select
-                name="gender"
-                value={formData.gender}
-                onChange={handleChange}
-                className={selectClass}
-              >
-                <option value="">Select gender</option>
-                <option value="Male">Male</option>
-                <option value="Female">Female</option>
-              </select>
-            </div>
+            <GenderSelect value={formData.gender} onChange={(v) => setFormData((prev) => ({ ...prev, gender: v }))} labelClassName={labelClass} selectClassName={selectClass} />
           </div>
 
           {/* Country / State */}
           <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
             <div>
-              <label className={labelClass}>
-                Country <span className="text-red-500">*</span>
-              </label>
+              <label className={labelClass}>Street</label>
+              <input type="text" name="street" value={formData.street} onChange={handleChange} placeholder="Enter street address" className={inputClass} />
+            </div>
+            <div>
+              <label className={labelClass}>City</label>
+              <input type="text" name="city" value={formData.city} onChange={handleChange} placeholder="Enter city" className={inputClass} />
+            </div>
+            <div>
+              <label className={labelClass}>Country</label>
               <select
                 name="country"
                 value={formData.country}
                 onChange={handleChange}
                 className={selectClass}
-                required
               >
                 <option value="">Select country</option>
                 {countries.map((c) => (
@@ -357,21 +369,11 @@ export default function EMemberRegisterPage() {
 
           {/* Marital Status / Occupation */}
           <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
-            <div>
-              <label className={labelClass}>Marital Status</label>
-              <select
-                name="maritalStatus"
-                value={formData.maritalStatus}
-                onChange={handleChange}
-                className={selectClass}
-              >
-                <option value="">Select marital status</option>
-                <option value="Single">Single</option>
-                <option value="Married">Married</option>
-                <option value="Divorced">Divorced</option>
-                <option value="Widowed">Widowed</option>
-              </select>
-            </div>
+            <MaritalStatusSelect value={formData.maritalStatus} onChange={(v) => setFormData((prev) => ({ ...prev, maritalStatus: v }))} labelClassName={labelClass} selectClassName={selectClass} />
+            <DayMonthSelect label="Date of Birth" day={formData.dobDay} month={formData.dobMonth} onDay={(v) => setFormData((prev) => ({ ...prev, dobDay: v }))} onMonth={(v) => setFormData((prev) => ({ ...prev, dobMonth: v }))} labelClassName={labelClass} selectClassName={selectClass} />
+            {formData.maritalStatus === "MARRIED" && (
+              <DayMonthSelect label="Wedding Anniversary" day={formData.weddingDay} month={formData.weddingMonth} onDay={(v) => setFormData((prev) => ({ ...prev, weddingDay: v }))} onMonth={(v) => setFormData((prev) => ({ ...prev, weddingMonth: v }))} labelClassName={labelClass} selectClassName={selectClass} />
+            )}
             <div>
               <label className={labelClass}>Occupation <span className="text-[#9CA3AF] dark:text-slate-400 font-normal">(optional)</span></label>
               <select

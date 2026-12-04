@@ -705,7 +705,7 @@ export default function MembersPage() {
       <QRCodeModal
         isOpen={showQRCodeModal}
         onClose={() => setShowQRCodeModal(false)}
-        value="/user-management/members/add"
+        value="/register/member"
         title="Member Registration QR Code"
       />
       <DeleteConfirmModal

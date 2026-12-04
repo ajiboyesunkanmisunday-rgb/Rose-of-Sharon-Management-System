@@ -8,8 +8,9 @@ import {
   createPrayerRequest,
   createSuggestion,
 } from "@/lib/api";
+import ServiceAttendedSelect from "@/components/register/ServiceAttendedSelect";
+import { GenderSelect, MaritalStatusSelect } from "@/components/register/fields";
 
-const MARITAL_STATUS = ["Single", "Married", "Separated", "Divorced", "Single Parent", "Widowed"];
 
 const COUNTRIES = [
   "Nigeria", "Ghana", "Kenya", "Uganda", "South Africa", "Egypt", "Tanzania",
@@ -43,6 +44,9 @@ const years = Array.from({ length: 100 }, (_, i) => currentYear - i);
 
 export default function RegisterSecondTimerPage() {
   const [formData, setFormData] = useState({
+    eventId: "",
+    gender: "",
+    email: "",
     firstName: "",
     lastName: "",
     mobileCountryCode: "+234",
@@ -114,6 +118,9 @@ export default function RegisterSecondTimerPage() {
       const countryCodeNum = formData.mobileCountryCode.replace(/\D/g, "");
 
       const body = {
+        eventId: formData.eventId,
+        sex: formData.gender,
+        email: formData.email.trim(),
         firstName: formData.firstName.trim(),
         lastName: formData.lastName.trim(),
         countryCode: countryCodeNum,
@@ -222,6 +229,14 @@ export default function RegisterSecondTimerPage() {
             Enter Your Details
           </h2>
 
+          <div className="mb-5">
+          <ServiceAttendedSelect
+            value={formData.eventId}
+            onChange={(eventId) => setFormData((prev) => ({ ...prev, eventId }))}
+            labelClassName={labelStyles}
+            selectClassName={selectStyles}
+          />
+          </div>
           <div className="grid grid-cols-1 gap-x-8 gap-y-5 md:grid-cols-2">
             {/* First Name */}
             <div>
@@ -330,7 +345,7 @@ export default function RegisterSecondTimerPage() {
           <div className="grid grid-cols-1 gap-x-8 gap-y-5 md:grid-cols-2">
             {/* Street */}
             <div>
-              <label className={labelStyles}>Street</label>
+              <label className={labelStyles}>Street <span className="text-red-500">*</span></label>
               <input
                 type="text"
                 name="street"
@@ -338,6 +353,7 @@ export default function RegisterSecondTimerPage() {
                 onChange={handleChange}
                 placeholder="eg. 123 street"
                 className={inputStyles}
+                required
               />
             </div>
 
@@ -379,19 +395,11 @@ export default function RegisterSecondTimerPage() {
             </div>
 
             {/* Marital Status */}
+            <MaritalStatusSelect value={formData.maritalStatus} onChange={(v) => setFormData((prev) => ({ ...prev, maritalStatus: v }))} labelClassName={labelStyles} selectClassName={selectStyles} />
+            <GenderSelect value={formData.gender} onChange={(v) => setFormData((prev) => ({ ...prev, gender: v }))} labelClassName={labelStyles} selectClassName={selectStyles} />
             <div>
-              <label className={labelStyles}>Marital Status</label>
-              <select
-                name="maritalStatus"
-                value={formData.maritalStatus}
-                onChange={handleChange}
-                className={selectStyles}
-              >
-                <option value="">Select</option>
-                {MARITAL_STATUS.map((s) => (
-                  <option key={s} value={s}>{s}</option>
-                ))}
-              </select>
+              <label className={labelStyles}>Email <span className="text-red-500">*</span></label>
+              <input type="email" name="email" value={formData.email} onChange={handleChange} placeholder="Enter email address" className={inputStyles} required />
             </div>
           </div>
 

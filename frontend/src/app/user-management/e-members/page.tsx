@@ -446,7 +446,7 @@ export default function EMembersPage() {
       <QRCodeModal
         isOpen={showQRCodeModal}
         onClose={() => setShowQRCodeModal(false)}
-        value="/user-management/e-members/add"
+        value="/register/e-member"
         title="E-Member Registration QR Code"
       />
       <DeleteConfirmModal

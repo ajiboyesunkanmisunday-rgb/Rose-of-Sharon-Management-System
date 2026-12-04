@@ -6,6 +6,8 @@ import {
   createFirstTimer,
   createPrayerRequest,
 } from "@/lib/api";
+import ServiceAttendedSelect from "@/components/register/ServiceAttendedSelect";
+import { GenderSelect, MaritalStatusSelect } from "@/components/register/fields";
 
 const inputClass =
   "w-full rounded-lg border border-[#E5E7EB] dark:border-slate-700 px-4 py-3 text-sm focus:border-[#000080] focus:ring-1 focus:ring-[#000080] outline-none bg-white dark:bg-slate-800 text-[#374151] dark:text-slate-300";
@@ -50,12 +52,10 @@ const favouritePartsOptions = [
   "Music", "Media", "Sermon", "Ambience", "Hospitality", "Friendliness",
 ];
 
-const maritalStatusOptions = [
-  "Single", "Married", "Separated", "Divorced", "Single Parent", "Widowed",
-];
-
 export default function FirstTimerPage() {
   const [formData, setFormData] = useState({
+    eventId: "",
+    gender: "",
     firstName: "",
     lastName: "",
     email: "",
@@ -112,6 +112,8 @@ export default function FirstTimerPage() {
       const countryCodeNum = formData.countryCode.replace(/\D/g, "");
 
       const body = {
+        eventId: formData.eventId,
+        sex: formData.gender,
         firstName: formData.firstName.trim(),
         lastName: formData.lastName.trim(),
         email: formData.email.trim() || undefined,
@@ -206,6 +208,12 @@ export default function FirstTimerPage() {
 
         {/* Form */}
         <form onSubmit={handleSubmit} className="mt-4 space-y-6">
+          <ServiceAttendedSelect
+            value={formData.eventId}
+            onChange={(eventId) => setFormData((prev) => ({ ...prev, eventId }))}
+            labelClassName={labelClass}
+            selectClassName={selectClass}
+          />
           {/* First Name / Email */}
           <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
             <div>
@@ -221,7 +229,7 @@ export default function FirstTimerPage() {
               />
             </div>
             <div>
-              <label className={labelClass}>Email</label>
+              <label className={labelClass}>Email <span className="text-red-500">*</span></label>
               <input
                 type="email"
                 name="email"
@@ -229,6 +237,7 @@ export default function FirstTimerPage() {
                 onChange={handleChange}
                 placeholder="Enter email address"
                 className={inputClass}
+                required
               />
             </div>
           </div>
@@ -326,7 +335,7 @@ export default function FirstTimerPage() {
           {/* Street / City */}
           <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
             <div>
-              <label className={labelClass}>Street</label>
+              <label className={labelClass}>Street <span className="text-red-500">*</span></label>
               <input
                 type="text"
                 name="street"
@@ -334,6 +343,7 @@ export default function FirstTimerPage() {
                 onChange={handleChange}
                 placeholder="Enter street address"
                 className={inputClass}
+                required
               />
             </div>
             <div>
@@ -383,20 +393,8 @@ export default function FirstTimerPage() {
 
           {/* Marital Status / Occupation */}
           <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
-            <div>
-              <label className={labelClass}>Marital Status</label>
-              <select
-                name="maritalStatus"
-                value={formData.maritalStatus}
-                onChange={handleChange}
-                className={selectClass}
-              >
-                <option value="">Select marital status</option>
-                {maritalStatusOptions.map((s) => (
-                  <option key={s} value={s}>{s}</option>
-                ))}
-              </select>
-            </div>
+            <MaritalStatusSelect value={formData.maritalStatus} onChange={(v) => setFormData((prev) => ({ ...prev, maritalStatus: v }))} labelClassName={labelClass} selectClassName={selectClass} />
+            <GenderSelect value={formData.gender} onChange={(v) => setFormData((prev) => ({ ...prev, gender: v }))} labelClassName={labelClass} selectClassName={selectClass} />
             <div>
               <label className={labelClass}>Occupation</label>
               <select

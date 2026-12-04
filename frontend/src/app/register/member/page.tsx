@@ -4,9 +4,8 @@ import { useState } from "react";
 import Image from "next/image";
 import SearchableSelect from "@/components/ui/SearchableSelect";
 import { createMember } from "@/lib/api";
+import { DayMonthSelect, GenderSelect, MaritalStatusSelect, PARTIAL_ADDRESS_MESSAGE, localPhone, wholeAddress } from "@/components/register/fields";
 
-const GENDERS = ["Male", "Female"];
-const MARITAL_STATUS = ["Single", "Married", "Divorced", "Widowed"];
 const GROUPS = ["Choir", "Ushering", "Technical", "Protocol", "Media", "Children", "Youth", "Prayer"];
 
 const COUNTRIES = [
@@ -51,12 +50,6 @@ async function fileToBase64(file: File): Promise<string> {
   });
 }
 
-const MARITAL_STATUS_MAP: Record<string, string> = {
-  Single: "SINGLE",
-  Married: "MARRIED",
-  Divorced: "DIVORCED",
-  Widowed: "WIDOWED",
-};
 
 export default function RegisterMemberPage() {
   const [formData, setFormData] = useState({
@@ -65,6 +58,8 @@ export default function RegisterMemberPage() {
     phone: "",
     email: "",
     gender: "",
+    weddingDay: "",
+    weddingMonth: "",
     dobDay: "",
     dobMonth: "",
     dobYear: "",
@@ -103,6 +98,11 @@ export default function RegisterMemberPage() {
       return;
     }
 
+    const address = wholeAddress(formData);
+    if (!address) {
+      setError(PARTIAL_ADDRESS_MESSAGE);
+      return;
+    }
     setSubmitting(true);
     try {
       let profilePictureUrl: string | undefined;
@@ -114,23 +114,23 @@ export default function RegisterMemberPage() {
         firstName: formData.firstName.trim(),
         lastName: formData.lastName.trim(),
         email: formData.email.trim(),
-        phoneNumber: formData.phone.trim(),
-        countryCode: "+234",
-        sex: formData.gender === "Male" ? "MALE" : formData.gender === "Female" ? "FEMALE" : undefined,
+        phoneNumber: localPhone(formData.phone),
+        countryCode: "234",
+        sex: formData.gender,
         dayOfBirth: formData.dobDay ? Number(formData.dobDay) : undefined,
         monthOfBirth: formData.dobMonth ? Number(formData.dobMonth) : undefined,
         yearOfBirth: formData.dobYear ? Number(formData.dobYear) : undefined,
-        street: formData.street.trim() || undefined,
-        city: formData.city.trim() || undefined,
-        state: formData.state || undefined,
-        country: formData.country || undefined,
-        maritalStatus: formData.maritalStatus ? MARITAL_STATUS_MAP[formData.maritalStatus] : undefined,
+        ...address,
+        maritalStatus: formData.maritalStatus,
+        ...(formData.maritalStatus === "MARRIED"
+          ? { dayOfWedding: Number(formData.weddingDay), monthOfWedding: Number(formData.weddingMonth) }
+          : {}),
         profilePictureUrl,
       });
 
       setSuccess(true);
       setFormData({
-        firstName: "", lastName: "", phone: "", email: "", gender: "",
+        firstName: "", lastName: "", phone: "", email: "", gender: "", weddingDay: "", weddingMonth: "",
         dobDay: "", dobMonth: "", dobYear: "", street: "", city: "",
         state: "", country: "", maritalStatus: "", group: "",
       });
@@ -272,22 +272,16 @@ export default function RegisterMemberPage() {
               <input type="text" name="city" value={formData.city} onChange={handleChange} placeholder="Enter city name" className={inputStyles} />
             </div>
 
-            <div>
-              <label className={labelStyles}>Gender</label>
-              <select name="gender" value={formData.gender} onChange={handleChange} className={selectStyles}>
-                <option value="">Select</option>
-                {GENDERS.map((g) => <option key={g} value={g}>{g}</option>)}
-              </select>
-            </div>
+            <GenderSelect value={formData.gender} onChange={(v) => setFormData((prev) => ({ ...prev, gender: v }))} labelClassName={labelStyles} selectClassName={selectStyles} />
 
             <div>
-              <label className={labelStyles}>Date of Birth</label>
+              <label className={labelStyles}>Date of Birth <span className="text-red-500">*</span></label>
               <div className="flex gap-2">
-                <select name="dobDay" value={formData.dobDay} onChange={handleChange} className={selectStyles}>
+                <select name="dobDay" value={formData.dobDay} onChange={handleChange} className={selectStyles} required>
                   <option value="">Day</option>
                   {days.map((d) => <option key={d} value={d}>{d}</option>)}
                 </select>
-                <select name="dobMonth" value={formData.dobMonth} onChange={handleChange} className={selectStyles}>
+                <select name="dobMonth" value={formData.dobMonth} onChange={handleChange} className={selectStyles} required>
                   <option value="">Month</option>
                   {months.map((m, i) => <option key={m} value={i + 1}>{m}</option>)}
                 </select>
@@ -322,13 +316,10 @@ export default function RegisterMemberPage() {
           </div>
 
           <div className="mt-8 grid grid-cols-1 gap-x-8 gap-y-5 md:grid-cols-2">
-            <div>
-              <label className={labelStyles}>Marital Status</label>
-              <select name="maritalStatus" value={formData.maritalStatus} onChange={handleChange} className={selectStyles}>
-                <option value="">Select</option>
-                {MARITAL_STATUS.map((s) => <option key={s} value={s}>{s}</option>)}
-              </select>
-            </div>
+            <MaritalStatusSelect value={formData.maritalStatus} onChange={(v) => setFormData((prev) => ({ ...prev, maritalStatus: v }))} labelClassName={labelStyles} selectClassName={selectStyles} />
+            {formData.maritalStatus === "MARRIED" && (
+              <DayMonthSelect label="Wedding Anniversary" day={formData.weddingDay} month={formData.weddingMonth} onDay={(v) => setFormData((prev) => ({ ...prev, weddingDay: v }))} onMonth={(v) => setFormData((prev) => ({ ...prev, weddingMonth: v }))} labelClassName={labelStyles} selectClassName={selectStyles} />
+            )}
 
             <div>
               <label className={labelStyles}>Group</label>

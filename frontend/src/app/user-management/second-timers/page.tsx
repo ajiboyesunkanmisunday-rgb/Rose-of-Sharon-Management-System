@@ -697,7 +697,7 @@ export default function SecondTimersPage() {
       <QRCodeModal
         isOpen={showQRCodeModal}
         onClose={() => setShowQRCodeModal(false)}
-        value="/user-management/second-timers/add"
+        value="/register/second-timer"
         title="Second Timer Registration QR Code"
       />
 

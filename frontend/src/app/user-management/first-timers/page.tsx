@@ -706,7 +706,7 @@ export default function FirstTimersPage() {
       <QRCodeModal
         isOpen={showQRCodeModal}
         onClose={() => setShowQRCodeModal(false)}
-        value="/user-management/first-timers/add"
+        value="/register/first-timer"
         title="First Timer Registration QR Code"
       />
 

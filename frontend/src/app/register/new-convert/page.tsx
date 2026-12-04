@@ -3,6 +3,7 @@
 import Image from "next/image";
 import { useState } from "react";
 import { createNewConvert } from "@/lib/api";
+import ServiceAttendedSelect from "@/components/register/ServiceAttendedSelect";
 
 const inputClass =
   "w-full rounded-lg border border-[#E5E7EB] dark:border-slate-700 px-4 py-3 text-sm focus:border-[#000080] focus:ring-1 focus:ring-[#000080] outline-none";
@@ -35,6 +36,7 @@ export default function NewConvertRegisterPage() {
     phoneNumber: "",
     email: "",
     gender: "",
+    eventId: "",
     street: "",
     city: "",
     state: "",
@@ -62,9 +64,10 @@ export default function NewConvertRegisterPage() {
         middleName: formData.middleName || undefined,
         lastName: formData.lastName,
         phoneNumber: formData.phoneNumber,
-        countryCode: formData.countryCode,
+        countryCode: formData.countryCode.replace(/^\+/, ""),
         email: formData.email || undefined,
         sex: formData.gender || undefined,
+        eventId: formData.eventId,
         street: formData.street || undefined,
         city: formData.city || undefined,
         state: formData.state || undefined,
@@ -130,6 +133,7 @@ export default function NewConvertRegisterPage() {
                 phoneNumber: "",
                 email: "",
                 gender: "",
+                eventId: "",
                 street: "",
                 city: "",
                 state: "",
@@ -296,22 +300,27 @@ export default function NewConvertRegisterPage() {
               />
             </div>
             <div>
-              <label className={labelClass}>
-                Gender{" "}
-                <span className="font-normal text-[#9CA3AF] dark:text-slate-400">(optional)</span>
-              </label>
+              <label className={labelClass}>Gender <span className="text-red-500">*</span></label>
               <select
                 name="gender"
+                required
                 value={formData.gender}
                 onChange={handleChange}
                 className={selectClass}
               >
                 <option value="">Select gender</option>
-                <option value="Male">Male</option>
-                <option value="Female">Female</option>
+                <option value="MALE">Male</option>
+                <option value="FEMALE">Female</option>
               </select>
             </div>
           </div>
+
+          <ServiceAttendedSelect
+            value={formData.eventId}
+            onChange={(eventId) => setFormData((prev) => ({ ...prev, eventId }))}
+            labelClassName={labelClass}
+            selectClassName={selectClass}
+          />
 
           {/* Address Section */}
           <div className="pt-2">
