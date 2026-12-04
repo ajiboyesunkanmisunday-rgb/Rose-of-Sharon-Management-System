@@ -310,7 +310,7 @@ export default function KanbanBoard({ columns, boardData, onRefresh, loading }: 
                   setDragOverCard(null);
                 }
               }}
-              className={`flex min-w-[280px] flex-1 flex-col rounded-xl border-2 transition-all ${
+              className={`flex min-w-[280px] flex-shrink-0 md:flex-1 flex-col rounded-xl border-2 transition-all ${
                 isColOver
                   ? "border-[#000080] bg-[#E8EAF0] shadow-md"
                   : "border-[#E5E7EB] dark:border-slate-700 bg-[#F3F4F6] dark:bg-slate-700/30"

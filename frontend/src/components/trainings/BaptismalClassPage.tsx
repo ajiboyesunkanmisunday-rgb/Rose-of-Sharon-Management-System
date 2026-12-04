@@ -114,7 +114,7 @@ export default function BaptismalClassPage() {
         <h1 style={{ fontSize: 28, fontWeight: 700, color: "#000", margin: 0 }}>Trainings</h1>
         <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginTop: 4, flexWrap: "wrap", gap: 8 }}>
           <h2 style={{ fontSize: 22, fontWeight: 700, color: ACCENT, margin: 0 }}>Baptismal Class</h2>
-          <div style={{ display: "flex", gap: 10 }}>
+          <div style={{ display: "flex", flexWrap: "wrap", gap: 10 }}>
             <ExamActions category="BAPTISM" />
             <button
               onClick={() => setShowEventModal(true)}
