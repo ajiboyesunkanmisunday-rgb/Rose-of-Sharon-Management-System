@@ -21,6 +21,8 @@
 [build.environment]
   NODE_VERSION = "22"
   NEXT_PUBLIC_API_BASE_URL = ""
+  # The Netlify copy is for testing, so its QR codes open the forms on the test website.
+  NEXT_PUBLIC_PUBLIC_SITE_URL = "https://rccg-ros.vercel.app"
 
 # ── Root path ────────────────────────────────────────────────────────────────
 # Next.js static export does NOT generate out/index.html for redirect() pages.
