@@ -6,18 +6,9 @@ import DashboardLayout from "@/components/layout/DashboardLayout";
 import Button from "@/components/ui/Button";
 import { SelectField } from "@/components/ui/FormField";
 import { createMessageTemplate } from "@/lib/api";
+import { MESSAGE_TEMPLATE_CATEGORIES } from "@/lib/messageTemplates";
 
-const PROCESS_OPTIONS = [
-  { label: "New First Timer",          value: "NEW_FIRST_TIMER" },
-  { label: "New Second Timer",         value: "NEW_SECOND_TIMER" },
-  { label: "New Convert",              value: "NEW_CONVERT" },
-  { label: "Wedding Anniversary",      value: "WEDDING_ANNIVERSARY" },
-  { label: "Birthday",                 value: "BIRTHDAY" },
-  { label: "Prayer Request",           value: "PRAYER_REQUEST" },
-  { label: "New Member",               value: "NEW_MEMBER" },
-  { label: "New E-Member",             value: "NEW_E_MEMBER" },
-  { label: "Counseling Request",       value: "COUNSELING_REQUEST" },
-];
+const PROCESS_OPTIONS = [...MESSAGE_TEMPLATE_CATEGORIES];
 
 const CHANNEL_OPTIONS = [
   { label: "SMS",   value: "SMS" },

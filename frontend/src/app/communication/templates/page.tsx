@@ -14,21 +14,10 @@ import {
   deleteMessageTemplate,
   type MessageTemplateResponse,
 } from "@/lib/api";
+import { messageTemplateLabel } from "@/lib/messageTemplates";
 import { FileText } from "lucide-react";
 
 const ITEMS_PER_PAGE = 10;
-
-const CATEGORY_LABELS: Record<string, string> = {
-  NEW_FIRST_TIMER:    "New First Timer",
-  NEW_SECOND_TIMER:   "New Second Timer",
-  NEW_CONVERT:        "New Convert",
-  WEDDING_ANNIVERSARY:"Wedding Anniversary",
-  BIRTHDAY:           "Birthday",
-  PRAYER_REQUEST:     "Prayer Request",
-  NEW_MEMBER:         "New Member",
-  NEW_E_MEMBER:       "New E-Member",
-  COUNSELING_REQUEST: "Counseling Request",
-};
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 function fmtDate(s?: any): string {
@@ -185,7 +174,7 @@ export default function TemplatesPage() {
                   <td className="px-4 py-3 text-sm font-medium text-[#374151] dark:text-slate-300 max-w-[180px]"><span className="block truncate">{t.name}</span></td>
                   <td className="px-4 py-3">{getChannelBadge(t.channel)}</td>
                   <td className="hidden sm:table-cell px-4 py-3 text-sm text-[#374151] dark:text-slate-300">
-                    {CATEGORY_LABELS[t.messageTemplateCategory] ?? t.messageTemplateCategory}
+                    {messageTemplateLabel(t.messageTemplateCategory)}
                   </td>
                   <td className="hidden sm:table-cell px-4 py-3 text-sm text-[#374151] dark:text-slate-300 max-w-[200px]">
                     <span className="block truncate">{t.subject ?? <span className="text-[#9CA3AF] dark:text-slate-400">—</span>}</span>

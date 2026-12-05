@@ -2266,16 +2266,8 @@ export async function uploadMedia(fields: {
 
 // ─── Message Templates ────────────────────────────────────────────────────────
 
-export type MessageTemplateCategory =
-  | "NEW_FIRST_TIMER"
-  | "NEW_SECOND_TIMER"
-  | "NEW_CONVERT"
-  | "WEDDING_ANNIVERSARY"
-  | "BIRTHDAY"
-  | "PRAYER_REQUEST"
-  | "NEW_MEMBER"
-  | "NEW_E_MEMBER"
-  | "COUNSELING_REQUEST";
+import type { MessageTemplateCategory } from "./messageTemplates";
+export type { MessageTemplateCategory };
 
 export type MessageTemplateChannel = "EMAIL" | "SMS";
 
