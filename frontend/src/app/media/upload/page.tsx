@@ -377,7 +377,7 @@ export default function UploadMediaPage() {
                 <label className={labelClass}>
                   Upload File <span className="text-red-500">*</span>
                   <span className="ml-1 text-xs font-normal text-[#6B7280] dark:text-slate-400">
-                    (max 200 MB{category ? ` · ${acceptLabelForCategory(category)} only` : ""})
+                    (large pictures are reduced automatically{category ? ` · ${acceptLabelForCategory(category)} only` : ""})
                   </span>
                 </label>
                 <input
