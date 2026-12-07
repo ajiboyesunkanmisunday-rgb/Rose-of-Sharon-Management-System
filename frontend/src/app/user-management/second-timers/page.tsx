@@ -16,7 +16,6 @@ import QRCodeModal from "@/components/user-management/QRCodeModal";
 import Modal from "@/components/ui/Modal";
 import {
   getSecondTimers,
-  searchSecondTimers,
   deleteSecondTimersBulk,
   addCallReport,
   addVisitReport,
@@ -25,6 +24,7 @@ import {
   markUserAsInactive,
   type UserResponse,
 } from "@/lib/api";
+import { fetchEveryPage, matchesText, pageOf } from "@/lib/listSearch";
 import { PUBLIC_FORMS } from "@/lib/publicForms";
 import { toCSV, downloadCSV } from "@/lib/csv";
 import { Users2 } from "lucide-react";
@@ -93,22 +93,37 @@ export default function SecondTimersPage() {
     setLoading(true);
     setApiError("");
     try {
-      // Combine text search + service filter into a single backend query so
-      // filtering applies across ALL pages, not just the 10 currently loaded.
-      const combined = [svc.trim(), q.trim()].filter(Boolean).join(" ");
-      const res = combined
-        ? await searchSecondTimers(combined, page - 1, ITEMS_PER_PAGE)
-        : await getSecondTimers(page - 1, ITEMS_PER_PAGE);
-      setTimers(res.content ?? []);
-      setTotalPages(res.totalPages || 1);
-      setTotalItems(res.totalElements || 0);
+      const text = q.trim();
+      const service = svc.trim().toLowerCase();
+      if (!text && !service && !filterDateFrom && !filterDateTo) {
+        const res = await getSecondTimers(page - 1, ITEMS_PER_PAGE);
+        setTimers(res.content ?? []);
+        setTotalPages(res.totalPages || 1);
+        setTotalItems(res.totalElements || 0);
+        return;
+      }
+      const all = await fetchEveryPage(getSecondTimers);
+      const matches = all.filter((st) => {
+        if (!matchesText(st, text)) return false;
+        if (service && !(st.serviceAttended || st.secondTimeService?.title || "").toLowerCase().includes(service)) return false;
+        if (filterDateFrom || filterDateTo) {
+          const d = toIsoDate(st.secondTimeService?.date ?? st.createdOn);
+          if (d && filterDateFrom && d < filterDateFrom) return false;
+          if (d && filterDateTo && d > filterDateTo) return false;
+        }
+        return true;
+      });
+      const shown = pageOf(matches, page, ITEMS_PER_PAGE);
+      setTimers(shown.items);
+      setTotalPages(shown.totalPages);
+      setTotalItems(shown.totalItems);
     } catch (err) {
       const msg = err instanceof Error ? err.message : "Failed to load second timers.";
       setApiError(msg);
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [filterDateFrom, filterDateTo]);
 
   useEffect(() => {
     fetchTimers(currentPage, activeSearch, filterService);
@@ -123,17 +138,9 @@ export default function SecondTimersPage() {
     return () => clearTimeout(timer);
   }, [search]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  // Service filter is now handled server-side (search query). Only date
-  // filters remain client-side since the backend has no date-range param.
-  const displayedTimers = timers.filter((st) => {
-    if (filterDateFrom || filterDateTo) {
-      const d = toIsoDate(st.secondTimeService?.date ?? st.createdOn);
-      if (!d) return true; // no date on record — don't exclude
-      if (filterDateFrom && d < filterDateFrom) return false;
-      if (filterDateTo && d > filterDateTo) return false;
-    }
-    return true;
-  });
+  const displayedTimers = timers;
+  // The list the API returns carries no visit date or service yet; the two filters work once it does.
+  const hasVisitDetails = timers.some((t) => t.serviceAttended || t.secondTimeService || t.createdOn);
 
   const handleSelectAll = (checked: boolean) => {
     const next = new Set(selectedRows);
@@ -416,6 +423,10 @@ export default function SecondTimersPage() {
       {/* Filter panel */}
       {showFilter && (
         <div className="mb-4 flex flex-wrap items-end gap-4 rounded-xl border border-[#E5E7EB] dark:border-slate-700 bg-white dark:bg-slate-800 p-4">
+          {!hasVisitDetails && (
+            <p className="w-full text-xs text-[#B45309]">Filtering by service and date is not available yet: the server does not send those details.</p>
+          )}
+          <fieldset disabled={!hasVisitDetails} className="contents disabled:opacity-50">
           <div className="flex flex-col">
             <label className="mb-1 block text-xs font-medium text-[#374151] dark:text-slate-300">Service Attended</label>
             <ServiceAttendedCombobox
@@ -443,6 +454,7 @@ export default function SecondTimersPage() {
           >
             Clear
           </button>
+          </fieldset>
         </div>
       )}
 

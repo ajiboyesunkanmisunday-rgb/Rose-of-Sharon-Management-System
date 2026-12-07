@@ -25,7 +25,7 @@ export default function PhotoUpload({
   value,
   onChange,
   previewSize = "md",
-  hint = "JPG, PNG (max 5MB)",
+  hint = "JPG or PNG. Large pictures are reduced automatically.",
   accept = "image/*",
   className = "",
   existingUrl,

@@ -2,6 +2,7 @@
  * ROSMS API Service
  * Base URL: https://api.rccgros.org
  */
+import { shrinkImage } from "./shrinkImage";
 
 // In production (Netlify), NEXT_PUBLIC_API_BASE_URL is set to "" so all API
 // calls use relative paths (/api/v1/...) and route through the Netlify proxy
@@ -2181,12 +2182,14 @@ export async function uploadMedia(fields: {
       : linkPrefix;
   }
 
+  const file = await shrinkImage(fields.file);
+
   // Metadata goes in query-string parameters (matches OpenAPI spec)
   const params = new URLSearchParams({
     title: fields.title,
     type: fields.category,
     category: fields.category,
-    size: String(fields.file.size),
+    size: String(file.size),
     isFromMedia: "true",
   });
   if (description) params.set("description", description);
@@ -2196,7 +2199,7 @@ export async function uploadMedia(fields: {
 
   // Only the binary file goes in the FormData body
   const form = new FormData();
-  form.append("multipartFile", fields.file);
+  form.append("multipartFile", file);
 
   const headers: Record<string, string> = {};
   if (token) headers["Authorization"] = `Bearer ${token}`;
@@ -2219,6 +2222,10 @@ export async function uploadMedia(fields: {
     removeToken();
     if (typeof window !== "undefined") window.location.href = "/login";
     throw new Error("Session expired. Please log in again.");
+  }
+
+  if (response.status === 413) {
+    throw new Error(`This file is ${(file.size / 1_048_576).toFixed(1)} MB, and the server accepts files of up to 1 MB.`);
   }
 
   if (!response.ok) {

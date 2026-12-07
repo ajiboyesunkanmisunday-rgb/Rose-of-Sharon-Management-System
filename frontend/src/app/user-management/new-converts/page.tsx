@@ -16,7 +16,6 @@ import QRCodeModal from "@/components/user-management/QRCodeModal";
 import Modal from "@/components/ui/Modal";
 import {
   getNewConverts,
-  searchNewConverts,
   deleteNewConvertsBulk,
   bulkCreateNewConverts,
   getEvents,
@@ -29,6 +28,7 @@ import {
   type NewConvertResponse,
   type SetupNewConvertRequest,
 } from "@/lib/api";
+import { fetchEveryPage, matchesText, pageOf } from "@/lib/listSearch";
 import { PUBLIC_FORMS } from "@/lib/publicForms";
 import { toCSV, downloadCSV } from "@/lib/csv";
 import { Sparkles } from "lucide-react";
@@ -123,19 +123,29 @@ export default function NewConvertsPage() {
     setLoading(true);
     setApiError("");
     try {
-      const res = q.trim()
-        ? await searchNewConverts(q.trim(), page - 1, ITEMS_PER_PAGE)
-        : await getNewConverts(page - 1, ITEMS_PER_PAGE);
-      setConverts(res.content ?? []);
-      setTotalPages(res.totalPages || 1);
-      setTotalItems(res.totalElements || 0);
+      const text = q.trim();
+      if (!text && believersClassFilter === "All") {
+        const res = await getNewConverts(page - 1, ITEMS_PER_PAGE);
+        setConverts(res.content ?? []);
+        setTotalPages(res.totalPages || 1);
+        setTotalItems(res.totalElements || 0);
+        return;
+      }
+      const all = await fetchEveryPage(getNewConverts);
+      const matches = all.filter(
+        (nc) => matchesText(nc, text) && (believersClassFilter === "All" || (nc.believerClassStage || "Not started") === believersClassFilter),
+      );
+      const shown = pageOf(matches, page, ITEMS_PER_PAGE);
+      setConverts(shown.items);
+      setTotalPages(shown.totalPages);
+      setTotalItems(shown.totalItems);
     } catch (err) {
       const msg = err instanceof Error ? err.message : "Failed to load new converts.";
       setApiError(msg);
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [believersClassFilter]);
 
   useEffect(() => {
     fetchConverts(currentPage, activeSearch);
@@ -150,13 +160,7 @@ export default function NewConvertsPage() {
     return () => clearTimeout(timer);
   }, [search]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const displayedConverts = converts.filter((nc) => {
-    if (believersClassFilter !== "All") {
-      const cls = nc.believerClassStage || "Not started";
-      if (cls !== believersClassFilter) return false;
-    }
-    return true;
-  });
+  const displayedConverts = converts;
 
   const selectedConvert: NewConvertResponse | null = converts.find((nc) => nc.id === selectedConvertId) ?? null;
 
