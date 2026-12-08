@@ -19,7 +19,7 @@ interface BulkImportModalProps {
  * escaped quotes via "" and newlines). Returns an array of rows, each of
  * which is an array of string cells.
  */
-function parseCSV(input: string): string[][] {
+export function parseCSV(input: string): string[][] {
   const rows: string[][] = [];
   let current: string[] = [];
   let field = "";

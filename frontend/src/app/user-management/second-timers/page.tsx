@@ -698,10 +698,7 @@ export default function SecondTimersPage() {
       <BulkImportModal
         isOpen={showBulkImportModal}
         onClose={() => setShowBulkImportModal(false)}
-        onImport={(rows) => {
-          console.log("Bulk import Second Timers:", rows);
-          setShowBulkImportModal(false);
-        }}
+        onImport={() => { throw new Error("Bulk import is not available for second timers yet. Please add them one at a time."); }}
         module="Second Timers"
         templateHeaders={["firstName","middleName","lastName","gender","countryCode","phone","email","serviceAttended","date"]}
         templateSampleRow={["Pat","","Lee","Female","+1","5551234567","pat@example.com","Sunday Service","2026-04-20"]}

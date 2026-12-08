@@ -707,10 +707,7 @@ export default function FirstTimersPage() {
       <BulkImportModal
         isOpen={showBulkImportModal}
         onClose={() => setShowBulkImportModal(false)}
-        onImport={(rows) => {
-          console.log("Bulk import First Timers:", rows);
-          setShowBulkImportModal(false);
-        }}
+        onImport={() => { throw new Error("Bulk import is not available for first timers yet. Please add them one at a time."); }}
         module="First Timers"
         templateHeaders={["firstName","middleName","lastName","gender","countryCode","phone","email","serviceAttended","date"]}
         templateSampleRow={["Alex","","Johnson","Male","+1","5551234567","alex@example.com","Sunday Service","2026-04-20"]}

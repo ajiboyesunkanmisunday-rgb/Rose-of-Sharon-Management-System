@@ -11,7 +11,7 @@ import SendSMSModal from "@/components/user-management/SendSMSModal";
 import SendEmailModal from "@/components/user-management/SendEmailModal";
 import QRCodeModal from "@/components/user-management/QRCodeModal";
 import DeleteConfirmModal from "@/components/user-management/DeleteConfirmModal";
-import BulkImportModal from "@/components/user-management/BulkImportModal";
+import MemberImportModal from "@/components/user-management/MemberImportModal";
 import NoLongerMemberModal from "@/components/user-management/NoLongerMemberModal";
 import {
   getEMembers,
@@ -493,13 +493,11 @@ export default function EMembersPage() {
         }}
         count={1}
       />
-      <BulkImportModal
+      <MemberImportModal
         isOpen={showBulkImportModal}
+        kind="E-Members"
         onClose={() => setShowBulkImportModal(false)}
-        onImport={(rows) => { console.log("Bulk import E-Members:", rows); setShowBulkImportModal(false); }}
-        module="E-Members"
-        templateHeaders={["firstName","middleName","lastName","email","country","countryCode","phone","dateOfBirth","maritalStatus","serviceAttended"]}
-        templateSampleRow={["Jane","","Smith","jane@example.com","United States","+1","5551234567","1992-05-20","Married","Sunday Service"]}
+        onImported={() => { setCurrentPage(1); void fetchEMembers(1); }}
       />
     </DashboardLayout>
   );

@@ -11,7 +11,7 @@ import SendSMSModal from "@/components/user-management/SendSMSModal";
 import SendEmailModal from "@/components/user-management/SendEmailModal";
 import QRCodeModal from "@/components/user-management/QRCodeModal";
 import DeleteConfirmModal from "@/components/user-management/DeleteConfirmModal";
-import BulkImportModal from "@/components/user-management/BulkImportModal";
+import MemberImportModal from "@/components/user-management/MemberImportModal";
 import NoLongerMemberModal from "@/components/user-management/NoLongerMemberModal";
 import {
   getMembers,
@@ -771,36 +771,11 @@ export default function MembersPage() {
         }}
         count={1}
       />
-      <BulkImportModal
+      <MemberImportModal
         isOpen={showBulkImportModal}
+        kind="Members"
         onClose={() => setShowBulkImportModal(false)}
-        onImport={(rows) => {
-          console.log("Bulk import Members:", rows);
-          setShowBulkImportModal(false);
-        }}
-        module="Members"
-        templateHeaders={[
-          "firstName",
-          "middleName",
-          "lastName",
-          "email",
-          "countryCode",
-          "phone",
-          "gender",
-          "dateOfBirth",
-          "maritalStatus",
-        ]}
-        templateSampleRow={[
-          "John",
-          "",
-          "Doe",
-          "john@example.com",
-          "+1",
-          "5551234567",
-          "Male",
-          "1990-01-15",
-          "Single",
-        ]}
+        onImported={() => { setCurrentPage(1); void fetchMembers(1); }}
       />
     </DashboardLayout>
   );

@@ -619,7 +619,7 @@ export interface CreateEMemberRequest {
   phoneNumber: string;
   countryCode: string;
   state?: string;
-  country: string;
+  country?: string;
   sex?: string;
   dayOfBirth?: number;
   monthOfBirth?: number;
