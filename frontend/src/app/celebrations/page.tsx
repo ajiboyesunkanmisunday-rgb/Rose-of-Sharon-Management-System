@@ -18,12 +18,16 @@ import {
   type CelebrationResponse,
 } from "@/lib/api";
 import { PartyPopper, Download } from "lucide-react";
+import { fetchEveryPage } from "@/lib/listSearch";
+import {
+  buildAnniversaryRows, buildBirthdayRows, buildThanksgivingRows, exportCelebrants,
+  fmtBirthdayDate, fmtDate, fmtWeddingDate, fullName, monthName,
+  type ExportFormat, type ExportRow,
+} from "@/lib/celebrationExport";
 
 type Tab = "birthdays" | "anniversaries" | "thanksgiving";
 type ThanksgivingStatus = "All" | "PENDING" | "TREATED";
-type ExportFormat = "csv" | "excel" | "pdf" | "word";
 
-const ITEMS_PER_PAGE = 50;
 const CELEB_PER_PAGE = 10;
 const CARDS_PER_PAGE = 12;
 
@@ -46,40 +50,6 @@ function initials(u: { firstName?: string; lastName?: string }) {
 }
 
 // ── Name / date helpers ─────────────────────────────────────────────────────
-
-function fullName(u?: { firstName?: string; middleName?: string; lastName?: string } | null) {
-  if (!u) return "—";
-  return [u.firstName, u.middleName, u.lastName].filter(Boolean).join(" ") || "—";
-}
-
-function monthName(m?: number) {
-  if (!m) return "—";
-  return new Date(2000, m - 1, 1).toLocaleDateString("en-US", { month: "short" });
-}
-
-function fmtBirthdayDate(u: UserResponse) {
-  if (!u.dayOfBirth || !u.monthOfBirth) return "—";
-  const year = u.yearOfBirth ? ` ${u.yearOfBirth}` : "";
-  return `${monthName(u.monthOfBirth)} ${u.dayOfBirth}${year}`;
-}
-
-function fmtWeddingDate(u: UserResponse) {
-  if (!u.dayOfWedding || !u.monthOfWedding) return "—";
-  const year = u.yearOfWedding ? ` ${u.yearOfWedding}` : "";
-  return `${monthName(u.monthOfWedding)} ${u.dayOfWedding}${year}`;
-}
-
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-function fmtDate(s?: any): string {
-  if (!s) return "—";
-  if (Array.isArray(s)) {
-    const [year, month, day] = s as number[];
-    return new Date(year, month - 1, day).toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" });
-  }
-  const d = new Date(s as string);
-  if (isNaN(d.getTime())) return "—";
-  return d.toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" });
-}
 
 /** Returns Monday of the current week */
 function thisWeekStartISO(): string {
@@ -104,287 +74,6 @@ function isoToParts(iso: string) {
   return { day: dd, month: mm };
 }
 
-
-// ── Export row type ──────────────────────────────────────────────────────────
-
-type ExportRow = Record<string, string>;
-
-function buildBirthdayRows(users: UserResponse[]): ExportRow[] {
-  return users.map((u) => ({
-    "Full Name": fullName(u),
-    "Date of Birth": fmtBirthdayDate(u),
-    "Phone Number": u.phoneNumber ?? "—",
-    "Email Address": u.email ?? "—",
-    "_photoUrl": u.profilePictureUrl ?? "",
-  }));
-}
-
-function buildAnniversaryRows(users: UserResponse[]): ExportRow[] {
-  return users.map((u) => ({
-    "Full Name": fullName(u) + (u.spouse ? ` & ${fullName(u.spouse)}` : ""),
-    "Wedding Anniversary Date": fmtWeddingDate(u),
-    "Phone Number": u.phoneNumber ?? "—",
-    "Email Address": u.email ?? "—",
-    "_photoUrl": u.couplePictureUrl ?? u.profilePictureUrl ?? "",
-  }));
-}
-
-function buildThanksgivingRows(celebrations: CelebrationResponse[]): ExportRow[] {
-  return celebrations.map((c) => ({
-    "Full Name": fullName(c.requester),
-    "Thanksgiving Date": fmtDate(c.date),
-    "Celebration Type": (c.celebrationType ?? "—").replace(/_/g, " "),
-    "Notes": c.notes ?? "—",
-    "_photoUrl": "",
-  }));
-}
-
-// ── Image fetch helper with extension detection ───────────────────────────────
-
-async function fetchImageData(url: string): Promise<{ buffer: ArrayBuffer; ext: string } | null> {
-  if (!url) return null;
-  try {
-    // DigitalOcean Spaces has no CORS headers, so a direct browser fetch()
-    // is blocked. Route through the image-proxy serverless function instead.
-    const proxyUrl = `/.netlify/functions/image-proxy?url=${encodeURIComponent(url)}`;
-    const r = await fetch(proxyUrl);
-    if (!r.ok) return null;
-    const buf = await r.arrayBuffer();
-    const ct = r.headers.get("content-type") ?? "";
-    let ext = "jpg";
-    if (ct.includes("png")) ext = "png";
-    else if (ct.includes("gif")) ext = "gif";
-    else if (ct.includes("webp")) ext = "webp";
-    else {
-      const urlPath = url.split("?")[0].toLowerCase();
-      if (urlPath.endsWith(".png")) ext = "png";
-      else if (urlPath.endsWith(".gif")) ext = "gif";
-      else if (urlPath.endsWith(".webp")) ext = "webp";
-      else ext = "jpg";
-    }
-    return { buffer: buf, ext };
-  } catch {
-    return null;
-  }
-}
-
-/** Convert a celebrant's full name to a safe filename stem, e.g. "Mr John Doe" → "Mr_John_Doe" */
-function nameToFileStem(name: string): string {
-  return name.replace(/[^a-zA-Z0-9 ]/g, "").trim().replace(/\s+/g, "_") || "Celebrant";
-}
-
-/** Download the document blob (and any photos) as a ZIP archive. */
-async function downloadAsZip(
-  docBlob: Blob,
-  docFilename: string,
-  photos: Array<{ name: string; buffer: ArrayBuffer; ext: string }>,
-) {
-  const JSZip = (await import("jszip")).default;
-  const zip = new JSZip();
-
-  zip.file(docFilename, docBlob);
-
-  const photoFolder = zip.folder("photos");
-  if (photoFolder) {
-    for (const p of photos) {
-      photoFolder.file(`${p.name}.${p.ext}`, p.buffer);
-    }
-  }
-
-  const zipBlob = await zip.generateAsync({ type: "blob" });
-  const url = URL.createObjectURL(zipBlob);
-  const a = document.createElement("a");
-  a.href = url;
-  a.download = `${docFilename.replace(/\.[^.]+$/, "")}.zip`;
-  a.click();
-  URL.revokeObjectURL(url);
-}
-
-/** Collect photos for all rows that have a _photoUrl, naming each file "{Name}_{Date}". */
-async function collectPhotos(rows: ExportRow[], dateColumn: string): Promise<Array<{ name: string; buffer: ArrayBuffer; ext: string }>> {
-  const results = await Promise.all(
-    rows.map(async (r) => {
-      const photoUrl = r["_photoUrl"];
-      if (!photoUrl) return null;
-      const data = await fetchImageData(photoUrl);
-      if (!data) return null;
-      const nameStem = nameToFileStem(r["Full Name"] ?? "Celebrant");
-      const date = r[dateColumn] ?? "";
-      const dateStem = date && date !== "—" ? `_${date.replace(/[^a-zA-Z0-9]/g, "_").replace(/_+/g, "_").replace(/^_|_$/g, "")}` : "";
-      return { name: `${nameStem}${dateStem}`, buffer: data.buffer, ext: data.ext };
-    })
-  );
-  return results.filter((x): x is NonNullable<typeof x> => x !== null);
-}
-
-// ── Core export function ─────────────────────────────────────────────────────
-
-async function exportData(
-  format: ExportFormat,
-  rows: ExportRow[],
-  filename: string,
-  dateColumn: string,
-) {
-  if (rows.length === 0) return;
-
-  const columns = Object.keys(rows[0]).filter((k) => !k.startsWith("_"));
-
-  // ── CSV ──────────────────────────────────────────────────────────────────
-  if (format === "csv") {
-    const escape = (v: string) => `"${String(v).replace(/"/g, '""')}"`;
-    const header = columns.map(escape).join(",");
-    const body = rows
-      .map((r) => columns.map((c) => escape(r[c] ?? "")).join(","))
-      .join("\n");
-    const docBlob = new Blob([`${header}\n${body}`], { type: "text/csv;charset=utf-8;" });
-    const photos = await collectPhotos(rows, dateColumn);
-
-    if (photos.length > 0) {
-      await downloadAsZip(docBlob, `${filename}.csv`, photos);
-    } else {
-      const url = URL.createObjectURL(docBlob);
-      const a = document.createElement("a");
-      a.href = url;
-      a.download = `${filename}.csv`;
-      a.click();
-      URL.revokeObjectURL(url);
-    }
-    return;
-  }
-
-  // ── Excel ────────────────────────────────────────────────────────────────
-  if (format === "excel") {
-    const { utils, write } = await import("xlsx");
-    const ws = utils.json_to_sheet(
-      rows.map((r) =>
-        columns.reduce<Record<string, string>>((acc, c) => { acc[c] = r[c] ?? ""; return acc; }, {})
-      ),
-      { header: columns }
-    );
-    const wb = utils.book_new();
-    utils.book_append_sheet(wb, ws, "Celebrants");
-    const xlsxBuf = write(wb, { bookType: "xlsx", type: "array" }) as ArrayBuffer;
-    const docBlob = new Blob([xlsxBuf], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" });
-    const photos = await collectPhotos(rows, dateColumn);
-
-    if (photos.length > 0) {
-      await downloadAsZip(docBlob, `${filename}.xlsx`, photos);
-    } else {
-      const url = URL.createObjectURL(docBlob);
-      const a = document.createElement("a");
-      a.href = url;
-      a.download = `${filename}.xlsx`;
-      a.click();
-      URL.revokeObjectURL(url);
-    }
-    return;
-  }
-
-  // ── PDF ──────────────────────────────────────────────────────────────────
-  if (format === "pdf") {
-    const { default: jsPDF } = await import("jspdf");
-    const autoTable = (await import("jspdf-autotable")).default;
-    const doc = new jsPDF({ orientation: "landscape" });
-
-    doc.setFontSize(16);
-    doc.setTextColor(0, 0, 128);
-    doc.text(filename.replace(/_/g, " "), 14, 16);
-    doc.setTextColor(0, 0, 0);
-
-    autoTable(doc, {
-      startY: 24,
-      head: [columns],
-      body: rows.map((r) => columns.map((c) => r[c] ?? "")),
-      styles: { fontSize: 10, cellPadding: 4, valign: "middle" },
-      headStyles: { fillColor: [0, 0, 128], textColor: 255, fontStyle: "bold", fontSize: 11 },
-      rowPageBreak: "avoid",
-    });
-
-    const photos = await collectPhotos(rows, dateColumn);
-
-    if (photos.length > 0) {
-      const pdfOutput = doc.output("blob");
-      await downloadAsZip(pdfOutput, `${filename}.pdf`, photos);
-    } else {
-      doc.save(`${filename}.pdf`);
-    }
-    return;
-  }
-
-  // ── Word ─────────────────────────────────────────────────────────────────
-  if (format === "word") {
-    const {
-      Document, Packer, Paragraph, Table, TableRow, TableCell,
-      TextRun, WidthType, AlignmentType, BorderStyle,
-    } = await import("docx");
-
-    const borderStyle = { style: BorderStyle.SINGLE, size: 4, color: "E5E7EB" };
-    const tableBorders = {
-      top: borderStyle, bottom: borderStyle,
-      left: borderStyle, right: borderStyle,
-      insideHorizontal: borderStyle, insideVertical: borderStyle,
-    };
-
-    const headerCells = columns.map(
-      (col) =>
-        new TableCell({
-          shading: { fill: "000080" },
-          children: [
-            new Paragraph({
-              children: [new TextRun({ text: col, bold: true, color: "FFFFFF", size: 18 })],
-            }),
-          ],
-        })
-    );
-
-    const dataRows = rows.map((r) => {
-      const cells = columns.map((c) =>
-        new TableCell({
-          children: [
-            new Paragraph({
-              children: [new TextRun({ text: r[c] ?? "—", size: 18 })],
-            }),
-          ],
-        })
-      );
-      return new TableRow({ children: cells });
-    });
-
-    const table = new Table({
-      width: { size: 100, type: WidthType.PERCENTAGE },
-      borders: tableBorders,
-      rows: [new TableRow({ children: headerCells, tableHeader: true }), ...dataRows],
-    });
-
-    const wordDoc = new Document({
-      sections: [
-        {
-          children: [
-            new Paragraph({
-              children: [
-                new TextRun({ text: filename.replace(/_/g, " "), bold: true, size: 32, color: "000080" }),
-              ],
-              alignment: AlignmentType.CENTER,
-              spacing: { after: 300 },
-            }),
-            table,
-          ],
-        },
-      ],
-    });
-
-    const docBlob = await Packer.toBlob(wordDoc);
-    const photos = await collectPhotos(rows, dateColumn);
-
-    if (photos.length > 0) {
-      await downloadAsZip(docBlob, `${filename}.docx`, photos);
-    } else {
-      const { saveAs } = await import("file-saver");
-      saveAs(docBlob, `${filename}.docx`);
-    }
-    return;
-  }
-}
 
 // ── Export dropdown ──────────────────────────────────────────────────────────
 
@@ -528,6 +217,7 @@ export default function CelebrationsPage() {
 
   // Exporting state
   const [exporting, setExporting] = useState(false);
+  const [exportNote, setExportNote] = useState("");
 
   const tabs: { key: Tab; label: string }[] = [
     { key: "birthdays", label: "Birthdays" },
@@ -541,8 +231,7 @@ export default function CelebrationsPage() {
     setBdLoading(true); setBdError("");
     try {
       const f = isoToParts(from); const t = isoToParts(to);
-      const res = await getBirthdays(f.day, f.month, t.day, t.month, 0, ITEMS_PER_PAGE);
-      setBirthdays(res.content ?? []);
+      setBirthdays(await fetchEveryPage((page, size) => getBirthdays(f.day, f.month, t.day, t.month, page, size)));
     } catch (err) {
       setBdError(err instanceof Error ? err.message : "Failed to load birthdays.");
     } finally { setBdLoading(false); }
@@ -552,8 +241,7 @@ export default function CelebrationsPage() {
     setAnnLoading(true); setAnnError("");
     try {
       const f = isoToParts(from); const t = isoToParts(to);
-      const res = await getWeddingAnniversaries(f.day, f.month, t.day, t.month, 0, ITEMS_PER_PAGE);
-      setAnniversaries(res.content ?? []);
+      setAnniversaries(await fetchEveryPage((page, size) => getWeddingAnniversaries(f.day, f.month, t.day, t.month, page, size)));
     } catch (err) {
       setAnnError(err instanceof Error ? err.message : "Failed to load anniversaries.");
     } finally { setAnnLoading(false); }
@@ -587,7 +275,7 @@ export default function CelebrationsPage() {
 
   const q = search.toLowerCase().trim();
 
-  const filteredBirthdays = birthdays.filter((u) => {
+  const matchesBirthday = (u: UserResponse) => {
     if (!q) return true;
     return (
       fullName(u).toLowerCase().includes(q) ||
@@ -597,9 +285,10 @@ export default function CelebrationsPage() {
       (u.phoneNumber ?? "").includes(q) ||
       (u.email ?? "").toLowerCase().includes(q)
     );
-  });
+  };
+  const filteredBirthdays = birthdays.filter(matchesBirthday);
 
-  const filteredAnniversaries = anniversaries.filter((u) => {
+  const matchesAnniversary = (u: UserResponse) => {
     if (!q) return true;
     return (
       fullName(u).toLowerCase().includes(q) ||
@@ -610,9 +299,10 @@ export default function CelebrationsPage() {
       (u.phoneNumber ?? "").includes(q) ||
       (u.email ?? "").toLowerCase().includes(q)
     );
-  });
+  };
+  const filteredAnniversaries = anniversaries.filter(matchesAnniversary);
 
-  const filteredCelebrations = celebrations.filter((c) => {
+  const matchesCelebration = (c: CelebrationResponse) => {
     if (tgStatus !== "All" && c.celebrationStatus !== tgStatus) return false;
     if (!q) return true;
     return (
@@ -621,7 +311,8 @@ export default function CelebrationsPage() {
       (c.notes ?? "").toLowerCase().includes(q) ||
       (c.celebrationStatus ?? "").toLowerCase().includes(q)
     );
-  });
+  };
+  const filteredCelebrations = celebrations.filter(matchesCelebration);
 
   // Pagination for card grids
   const bdTotalPages = Math.max(1, Math.ceil(filteredBirthdays.length / CARDS_PER_PAGE));
@@ -649,26 +340,37 @@ export default function CelebrationsPage() {
 
   // ── Export ────────────────────────────────────────────────────────────────────
 
-  const handleBirthdayExport = async (fmt: ExportFormat) => {
+  const runExport = async (format: ExportFormat, rowsForExport: () => Promise<ExportRow[]>, filename: string) => {
     setExporting(true);
+    setExportNote("");
     try {
-      await exportData(fmt, buildBirthdayRows(filteredBirthdays), "Birthdays_Celebrants", "Date of Birth");
-    } finally { setExporting(false); }
+      const rows = await rowsForExport();
+      const { pictures, failed } = await exportCelebrants(format, rows, filename);
+      if (failed > 0) setExportNote(`${failed} of ${pictures + failed} pictures could not be downloaded. Try the export again.`);
+      else if (rows.length > 0 && pictures === 0) setExportNote("None of these celebrants has a picture, so only the list was downloaded.");
+    } catch (err) {
+      setExportNote(err instanceof Error ? `The export failed: ${err.message}` : "The export failed. Please try again.");
+    } finally {
+      setExporting(false);
+    }
   };
 
-  const handleAnniversaryExport = async (fmt: ExportFormat) => {
-    setExporting(true);
-    try {
-      await exportData(fmt, buildAnniversaryRows(filteredAnniversaries), "Anniversary_Celebrants", "Wedding Anniversary Date");
-    } finally { setExporting(false); }
-  };
+  const handleBirthdayExport = (format: ExportFormat) => runExport(format, async () => {
+    const from = isoToParts(bFrom); const to = isoToParts(bTo);
+    const all = await fetchEveryPage((page, size) => getBirthdays(from.day, from.month, to.day, to.month, page, size));
+    return buildBirthdayRows(all.filter(matchesBirthday));
+  }, "Birthdays_Celebrants");
 
-  const handleThanksgivingExport = async (fmt: ExportFormat) => {
-    setExporting(true);
-    try {
-      await exportData(fmt, buildThanksgivingRows(filteredCelebrations), "Thanksgiving_Celebrants", "Thanksgiving Date");
-    } finally { setExporting(false); }
-  };
+  const handleAnniversaryExport = (format: ExportFormat) => runExport(format, async () => {
+    const from = isoToParts(aFrom); const to = isoToParts(aTo);
+    const all = await fetchEveryPage((page, size) => getWeddingAnniversaries(from.day, from.month, to.day, to.month, page, size));
+    return buildAnniversaryRows(all.filter(matchesAnniversary));
+  }, "Anniversary_Celebrants");
+
+  const handleThanksgivingExport = (format: ExportFormat) => runExport(format, async () => {
+    const all = await fetchEveryPage((page, size) => getCelebrations(page, size));
+    return buildThanksgivingRows(all.filter(matchesCelebration));
+  }, "Thanksgiving_Celebrants");
 
   return (
     <DashboardLayout>
@@ -699,6 +401,10 @@ export default function CelebrationsPage() {
           )}
         </div>
       </div>
+
+      {exportNote && (
+        <p role="status" className="mb-4 rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800">{exportNote}</p>
+      )}
 
       {/* Tabs */}
       <div className="mb-6 flex gap-6 border-b border-[#E5E7EB] dark:border-slate-700">

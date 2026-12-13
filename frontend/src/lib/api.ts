@@ -1983,6 +1983,10 @@ export interface CelebrationResponse {
     firstName?: string;
     middleName?: string;
     lastName?: string;
+    profilePictureUrl?: string;
+    dayOfBirth?: number;
+    monthOfBirth?: number;
+    yearOfBirth?: number;
   };
   celebrationType?: string;
   celebrationStatus?: string;
