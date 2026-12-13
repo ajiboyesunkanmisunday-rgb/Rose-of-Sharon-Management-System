@@ -1,5 +1,6 @@
 "use client";
 
+import PasswordInput from "@/components/ui/PasswordInput";
 import { useState, useEffect, useRef } from "react";
 import Modal from "@/components/ui/Modal";
 import Button from "@/components/ui/Button";
@@ -230,8 +231,7 @@ export default function AddAdminModal({
             <label className="mb-1 block text-sm font-medium text-[#374151] dark:text-slate-300">
               Password <span className="text-red-500">*</span>
             </label>
-            <input
-              type="password"
+            <PasswordInput
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               placeholder="Enter password"
@@ -242,8 +242,7 @@ export default function AddAdminModal({
             <label className="mb-1 block text-sm font-medium text-[#374151] dark:text-slate-300">
               Confirm Password <span className="text-red-500">*</span>
             </label>
-            <input
-              type="password"
+            <PasswordInput
               value={confirmPassword}
               onChange={(e) => setConfirmPassword(e.target.value)}
               placeholder="Confirm password"

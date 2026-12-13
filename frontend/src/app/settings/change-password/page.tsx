@@ -1,5 +1,6 @@
 "use client";
 
+import PasswordInput from "@/components/ui/PasswordInput";
 import { Suspense, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import DashboardLayout from "@/components/layout/DashboardLayout";
@@ -52,7 +53,6 @@ function ChangePasswordInner() {
   const [current, setCurrent] = useState("");
   const [next,    setNext]    = useState("");
   const [confirm, setConfirm] = useState("");
-  const [showPasswords, setShowPasswords] = useState(false);
   const [loading, setLoading] = useState(false);
   const [toast,   setToast]   = useState<{ type: "success" | "error"; msg: string } | null>(null);
 
@@ -144,23 +144,13 @@ function ChangePasswordInner() {
             <label className="mb-1 block text-sm font-medium text-[#374151] dark:text-slate-300">
               Current Password <span className="text-red-500">*</span>
             </label>
-            <div className="relative">
-              <input
-                type={showPasswords ? "text" : "password"}
-                value={current}
-                onChange={(e) => setCurrent(e.target.value)}
-                onBlur={() => touch("current")}
-                placeholder="Enter current password"
-                className={`${inputBase} pr-12 ${errors.current ? inputErr : inputOk}`}
-              />
-              <button
-                type="button"
-                onClick={() => setShowPasswords((s) => !s)}
-                className="absolute inset-y-0 right-3 flex items-center text-xs font-medium text-[#000080] dark:text-indigo-400"
-              >
-                {showPasswords ? "Hide" : "Show"}
-              </button>
-            </div>
+            <PasswordInput
+              value={current}
+              onChange={(e) => setCurrent(e.target.value)}
+              onBlur={() => touch("current")}
+              placeholder="Enter current password"
+              className={`${inputBase} ${errors.current ? inputErr : inputOk}`}
+            />
             {errors.current && <p className="mt-1 text-xs text-red-500">{errors.current}</p>}
           </div>
 
@@ -169,8 +159,7 @@ function ChangePasswordInner() {
             <label className="mb-1 block text-sm font-medium text-[#374151] dark:text-slate-300">
               New Password <span className="text-red-500">*</span>
             </label>
-            <input
-              type={showPasswords ? "text" : "password"}
+            <PasswordInput
               value={next}
               onChange={(e) => setNext(e.target.value)}
               onBlur={() => touch("next")}
@@ -186,8 +175,7 @@ function ChangePasswordInner() {
             <label className="mb-1 block text-sm font-medium text-[#374151] dark:text-slate-300">
               Confirm New Password <span className="text-red-500">*</span>
             </label>
-            <input
-              type={showPasswords ? "text" : "password"}
+            <PasswordInput
               value={confirm}
               onChange={(e) => setConfirm(e.target.value)}
               onBlur={() => touch("confirm")}

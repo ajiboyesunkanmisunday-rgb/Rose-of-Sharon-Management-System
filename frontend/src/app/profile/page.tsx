@@ -1,5 +1,6 @@
 "use client";
 
+import PasswordInput from "@/components/ui/PasswordInput";
 import { useState, useEffect, useCallback } from "react";
 import { useRouter } from "next/navigation";
 import {
@@ -478,8 +479,7 @@ export default function ProfilePage() {
           <form onSubmit={handleChangePassword} className="mt-5 space-y-4 border-t border-[#E5E7EB] dark:border-slate-700 pt-5">
             <div>
               <label className={labelStyles}>Current Password</label>
-              <input
-                type="password"
+              <PasswordInput
                 required
                 value={oldPassword}
                 onChange={(e) => setOldPassword(e.target.value)}
@@ -489,8 +489,7 @@ export default function ProfilePage() {
             </div>
             <div>
               <label className={labelStyles}>New Password</label>
-              <input
-                type="password"
+              <PasswordInput
                 required
                 value={newPassword}
                 onChange={(e) => setNewPassword(e.target.value)}
@@ -503,8 +502,7 @@ export default function ProfilePage() {
             </div>
             <div>
               <label className={labelStyles}>Confirm New Password</label>
-              <input
-                type="password"
+              <PasswordInput
                 required
                 value={confirmPw}
                 onChange={(e) => setConfirmPw(e.target.value)}

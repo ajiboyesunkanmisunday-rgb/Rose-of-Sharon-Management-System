@@ -1,5 +1,6 @@
 "use client";
 
+import PasswordInput from "@/components/ui/PasswordInput";
 import { useEffect, useRef, useState } from "react";
 import type { UserResponse } from "@/lib/api";
 
@@ -112,22 +113,21 @@ export default function AssignSuperAdminModal({
           <label className="mb-1 block text-sm font-medium text-gray-700 dark:text-slate-300">
             Password
           </label>
-          <input
-            type="password"
+          <PasswordInput
             value={password}
             onChange={(e) => {
               setPassword(e.target.value);
               if (error) setError("");
             }}
             placeholder="Enter password"
-            className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm text-gray-700 dark:text-slate-300 outline-none focus:border-[#000080] focus:ring-1 focus:ring-[#000080] mb-3"
+            className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm text-gray-700 dark:text-slate-300 outline-none focus:border-[#000080] focus:ring-1 focus:ring-[#000080]"
+            wrapperClassName="mb-3"
           />
 
           <label className="mb-1 block text-sm font-medium text-gray-700 dark:text-slate-300">
             Confirm Password
           </label>
-          <input
-            type="password"
+          <PasswordInput
             value={confirmPassword}
             onChange={(e) => {
               setConfirmPassword(e.target.value);
