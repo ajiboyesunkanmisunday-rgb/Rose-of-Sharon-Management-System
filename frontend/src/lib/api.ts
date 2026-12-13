@@ -1652,20 +1652,6 @@ export async function getFeaturedTestimonies(): Promise<CustomPageResponse<Testi
   return apiFetch<CustomPageResponse<TestimonyResponse>>("/api/v1/testimonies/featured");
 }
 
-export async function createTestimony(body: {
-  subject: string;
-  content: string;
-  userId: string;
-  state?: string;
-  country?: string;
-  wantsToBeShot?: boolean;
-}): Promise<TestimonyResponse> {
-  return apiFetch<TestimonyResponse>("/api/v1/testimonies", {
-    method: "POST",
-    body: JSON.stringify(body),
-  });
-}
-
 export async function markTestimonyAsFeatured(
   ids: string[],
 ): Promise<OperationalResponse> {
