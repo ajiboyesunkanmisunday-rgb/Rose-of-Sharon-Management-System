@@ -22,8 +22,10 @@ const words = (text: string) => text.toLowerCase().split(/\s+/).filter(Boolean);
 /** Phone numbers are stored without the leading zero, so a typed "080..." has to match "80...". */
 const searchable = (word: string) => (/^0\d+$/.test(word) ? word.slice(1) : word);
 
+export type SearchablePerson = Partial<Pick<UserResponse, "firstName" | "middleName" | "lastName" | "email" | "phoneNumber" | "countryCode">>;
+
 /** True when every typed word appears somewhere in the person's name, email or phone number. */
-export function matchesText(person: Pick<UserResponse, "firstName" | "middleName" | "lastName" | "email" | "phoneNumber" | "countryCode">, text: string): boolean {
+export function matchesText(person: SearchablePerson, text: string): boolean {
   const haystack = [person.firstName, person.middleName, person.lastName, person.email, person.phoneNumber, `${person.countryCode ?? ""}${person.phoneNumber ?? ""}`]
     .filter(Boolean)
     .join(" ")

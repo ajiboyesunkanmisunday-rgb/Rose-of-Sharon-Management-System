@@ -2,6 +2,7 @@
  * ROSMS API Service
  * Base URL: https://api.rccgros.org
  */
+import { fetchEveryPage, matchesText, pageOf, type SearchablePerson } from "@/lib/listSearch";
 import { shrinkImage } from "./shrinkImage";
 
 // In production (Netlify), NEXT_PUBLIC_API_BASE_URL is set to "" so all API
@@ -1298,15 +1299,51 @@ export async function cancelEvent(id: string): Promise<OperationalResponse> {
 
 // ─── Search helpers ──────────────────────────────────────────────────────────
 
+// ─── People search ──────────────────────────────────────────────────────────
+// The API's search does not match a first and last name typed together, so people are matched here.
+
+async function findInList<T extends SearchablePerson>(
+  load: (pageNo: number, pageSize: number) => Promise<CustomPageResponse<T>>,
+  text: string,
+  pageNo: number,
+  pageSize: number,
+) {
+  const people = await fetchEveryPage(load);
+  return pageResponse(people.filter((p) => matchesText(p, text)), pageNo, pageSize);
+}
+
+/** There is no list of all users, so each typed word is searched and only people matching every word are kept. */
+async function findUsers(text: string, pageNo: number, pageSize: number): Promise<CustomPageResponse<UserResponse>> {
+  const search = (word: string) => (page: number, size: number) =>
+    apiFetch<CustomPageResponse<UserResponse>>(
+      `/api/v1/users/users/search?pageNo=${page}&pageSize=${size}`,
+      { method: "POST", body: JSON.stringify({ text: word }) },
+    );
+  const words = text.trim().split(/\s+/);
+  if (words.length < 2) return search(text.trim())(pageNo, pageSize);
+  const found = await Promise.all(words.map((word) => fetchEveryPage(search(word))));
+  const people = [...new Map(found.flat().map((p) => [p.id, p])).values()];
+  return pageResponse(people.filter((p) => matchesText(p, text)), pageNo, pageSize);
+}
+
+function pageResponse<T>(matches: T[], pageNo: number, pageSize: number): CustomPageResponse<T> {
+  const { items, totalPages, totalItems } = pageOf(matches, pageNo + 1, pageSize);
+  return {
+    content: items,
+    totalPages,
+    size: pageSize,
+    totalElements: totalItems,
+    hasNext: pageNo + 1 < totalPages,
+    hasPrevious: pageNo > 0,
+  };
+}
+
 export async function searchMembers(
   text: string,
   pageNo = 0,
   pageSize = 10,
 ): Promise<CustomPageResponse<UserResponse>> {
-  return apiFetch<CustomPageResponse<UserResponse>>(
-    `/api/v1/users/member/search?pageNo=${pageNo}&pageSize=${pageSize}`,
-    { method: "POST", body: JSON.stringify({ text }) },
-  );
+  return findInList(getMembers, text, pageNo, pageSize);
 }
 
 export async function searchAllMembers(
@@ -1314,10 +1351,7 @@ export async function searchAllMembers(
   pageNo = 0,
   pageSize = 10,
 ): Promise<CustomPageResponse<UserResponse>> {
-  return apiFetch<CustomPageResponse<UserResponse>>(
-    `/api/v1/users/users/search?pageNo=${pageNo}&pageSize=${pageSize}`,
-    { method: "POST", body: JSON.stringify({ text }) },
-  );
+  return findUsers(text, pageNo, pageSize);
 }
 
 export async function searchEMembers(
@@ -1325,10 +1359,7 @@ export async function searchEMembers(
   pageNo = 0,
   pageSize = 10,
 ): Promise<CustomPageResponse<UserResponse>> {
-  return apiFetch<CustomPageResponse<UserResponse>>(
-    `/api/v1/users/e-member/search?pageNo=${pageNo}&pageSize=${pageSize}`,
-    { method: "POST", body: JSON.stringify({ text }) },
-  );
+  return findInList(getEMembers, text, pageNo, pageSize);
 }
 
 // ─── Groups ──────────────────────────────────────────────────────────────────
@@ -1585,14 +1616,11 @@ export async function removePermissionsFromRole(
  * POST /api/v1/users/first-timer/search  (Swagger-verified)
  */
 export async function searchFirstTimers(
-  query: string,
+  text: string,
   pageNo = 0,
   pageSize = 10,
 ): Promise<CustomPageResponse<UserResponse>> {
-  return apiFetch<CustomPageResponse<UserResponse>>(
-    `/api/v1/users/first-timer/search?pageNo=${pageNo}&pageSize=${pageSize}`,
-    { method: "POST", body: JSON.stringify({ text: query }) },
-  );
+  return findInList(getFirstTimers, text, pageNo, pageSize);
 }
 
 /**
@@ -1600,14 +1628,11 @@ export async function searchFirstTimers(
  * POST /api/v1/users/second-timers/search  (Swagger-verified — plural "timers")
  */
 export async function searchSecondTimers(
-  query: string,
+  text: string,
   pageNo = 0,
   pageSize = 10,
 ): Promise<CustomPageResponse<UserResponse>> {
-  return apiFetch<CustomPageResponse<UserResponse>>(
-    `/api/v1/users/second-timers/search?pageNo=${pageNo}&pageSize=${pageSize}`,
-    { method: "POST", body: JSON.stringify({ text: query }) },
-  );
+  return findInList(getSecondTimers, text, pageNo, pageSize);
 }
 
 // ─── Testimonies ─────────────────────────────────────────────────────────────
@@ -3649,10 +3674,7 @@ export async function searchNewConverts(
   pageNo = 0,
   pageSize = 20,
 ): Promise<CustomPageResponse<NewConvertResponse>> {
-  return apiFetch<CustomPageResponse<NewConvertResponse>>(
-    `/api/v1/new-converts/search?pageNo=${pageNo}&pageSize=${pageSize}`,
-    { method: "POST", body: JSON.stringify({ text }) },
-  );
+  return findInList(getNewConverts, text, pageNo, pageSize);
 }
 
 // ─── Users — extra endpoints ──────────────────────────────────────────────────
@@ -3669,10 +3691,7 @@ export async function searchAllUsers(
   pageNo = 0,
   pageSize = 20,
 ): Promise<CustomPageResponse<UserResponse>> {
-  return apiFetch<CustomPageResponse<UserResponse>>(
-    `/api/v1/users/users/search?pageNo=${pageNo}&pageSize=${pageSize}`,
-    { method: "POST", body: JSON.stringify({ text }) },
-  );
+  return findUsers(text, pageNo, pageSize);
 }
 
 // ─── Celebrations — extra endpoints ──────────────────────────────────────────

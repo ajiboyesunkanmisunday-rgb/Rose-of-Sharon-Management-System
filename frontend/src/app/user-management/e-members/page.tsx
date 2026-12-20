@@ -15,11 +15,11 @@ import MemberImportModal from "@/components/user-management/MemberImportModal";
 import NoLongerMemberModal from "@/components/user-management/NoLongerMemberModal";
 import {
   getEMembers,
+  searchEMembers,
   deleteEMembersBulk,
   markUserAsInactive,
   type UserResponse,
 } from "@/lib/api";
-import { fetchEveryPage, matchesText, pageOf } from "@/lib/listSearch";
 import { PUBLIC_FORMS } from "@/lib/publicForms";
 import { toCSV, downloadCSV } from "@/lib/csv";
 import { UserCheck } from "lucide-react";
@@ -67,19 +67,15 @@ export default function EMembersPage() {
     setLoading(true);
     setApiError("");
     try {
-      const byLastName = (a: UserResponse, b: UserResponse) => (a.lastName ?? "").localeCompare(b.lastName ?? "");
-      if (!q.trim()) {
-        const res = await getEMembers(page - 1, ITEMS_PER_PAGE);
-        setEMembers([...(res.content ?? [])].sort(byLastName));
-        setTotalPages(res.totalPages || 1);
-        setTotalItems(res.totalElements || 0);
-        return;
-      }
-      const matches = (await fetchEveryPage(getEMembers)).filter((m) => matchesText(m, q)).sort(byLastName);
-      const shown = pageOf(matches, page, ITEMS_PER_PAGE);
-      setEMembers(shown.items);
-      setTotalPages(shown.totalPages);
-      setTotalItems(shown.totalItems);
+      const res = q.trim()
+        ? await searchEMembers(q.trim(), page - 1, ITEMS_PER_PAGE)
+        : await getEMembers(page - 1, ITEMS_PER_PAGE);
+      const sorted = [...(res.content ?? [])].sort((a, b) =>
+        (a.lastName ?? "").localeCompare(b.lastName ?? "")
+      );
+      setEMembers(sorted);
+      setTotalPages(res.totalPages || 1);
+      setTotalItems(res.totalElements || 0);
     } catch (err) {
       const msg = err instanceof Error ? err.message : "Failed to load e-members.";
       setApiError(msg);
@@ -109,12 +105,21 @@ export default function EMembersPage() {
     setLocationLoading(true);
     (async () => {
       try {
-        const all = await fetchEveryPage(getEMembers);
+        const all: UserResponse[] = [];
+        let pg = 0;
+        let totalPg = 1;
+        while (pg < totalPg && pg < 20) {
+          const res = activeSearch.trim()
+            ? await searchEMembers(activeSearch.trim(), pg, 200)
+            : await getEMembers(pg, 200);
+          all.push(...(res.content ?? []));
+          totalPg = res.totalPages ?? 1;
+          pg++;
+        }
         if (!cancelled) {
           const lower = q.toLowerCase();
           setLocationMatches(
             all.filter((m) => {
-              if (!matchesText(m, activeSearch)) return false;
               const loc = [m.street, m.city, m.state, m.country]
                 .filter(Boolean).join(" ").toLowerCase();
               return loc.includes(lower);
