@@ -37,12 +37,19 @@ export function fmtDate(s?: any): string {
   return toDate(s)?.toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" }) ?? "—";
 }
 
-/** "John Phillips, December 11, 1998": the name a celebrant's picture is saved under. */
-export function pictureName(name: string, day?: number, month?: number, year?: number) {
-  const date = day && month ? `${monthName(month, "long")} ${day}${year ? `, ${year}` : ""}` : "";
-  // characters that no file system accepts are dropped; everything else is kept as written
-  return [name, date].filter(Boolean).join(", ").replace(/[\\/:*?"<>|\u0000-\u001f]/g, "").replace(/\s+/g, " ").trim() || "Celebrant";
+const ordinal = (day: number) => {
+  const tail = day % 10 === 1 && day !== 11 ? "st" : day % 10 === 2 && day !== 12 ? "nd" : day % 10 === 3 && day !== 13 ? "rd" : "th";
+  return `${day}${tail}`;
+};
+
+/** "John_Phillips_3rd_January": the name a celebrant's picture is saved under. */
+export function pictureName(names: (string | undefined)[], day?: number, month?: number) {
+  const date = day && month ? [ordinal(day), monthName(month, "long")] : [];
+  // characters that no file system accepts are dropped, and spaces become underscores
+  return [...names, ...date].filter(Boolean).join("_").replace(/[\\/:*?"<>|\u0000-\u001f]/g, "").trim().replace(/\s+/g, "_") || "Celebrant";
 }
+
+const firstAndLast = (u?: Person | null) => [u?.firstName, u?.lastName];
 
 export function buildBirthdayRows(users: UserResponse[]): ExportRow[] {
   return users.map((u) => ({
@@ -51,7 +58,7 @@ export function buildBirthdayRows(users: UserResponse[]): ExportRow[] {
     "Phone Number": u.phoneNumber ?? "—",
     "Email Address": u.email ?? "—",
     "_photoUrl": u.profilePictureUrl ?? "",
-    "_pictureName": pictureName(fullName(u), u.dayOfBirth, u.monthOfBirth, u.yearOfBirth),
+    "_pictureName": pictureName(firstAndLast(u), u.dayOfBirth, u.monthOfBirth),
   }));
 }
 
@@ -64,7 +71,7 @@ export function buildAnniversaryRows(users: UserResponse[]): ExportRow[] {
       "Phone Number": u.phoneNumber ?? "—",
       "Email Address": u.email ?? "—",
       "_photoUrl": u.couplePictureUrl ?? u.profilePictureUrl ?? "",
-      "_pictureName": pictureName(couple, u.dayOfWedding, u.monthOfWedding, u.yearOfWedding),
+      "_pictureName": pictureName([...firstAndLast(u), ...(u.spouse ? ["&", ...firstAndLast(u.spouse)] : [])], u.dayOfWedding, u.monthOfWedding),
     };
   });
 }
@@ -81,39 +88,24 @@ export function buildThanksgivingRows(celebrations: CelebrationResponse[]): Expo
       "_photoUrl": r?.profilePictureUrl ?? "",
       // the date of birth when it is known, otherwise the thanksgiving date
       "_pictureName": r?.dayOfBirth && r.monthOfBirth
-        ? pictureName(fullName(r), r.dayOfBirth, r.monthOfBirth, r.yearOfBirth)
-        : pictureName(fullName(r), given?.getDate(), given ? given.getMonth() + 1 : undefined, given?.getFullYear()),
+        ? pictureName(firstAndLast(r), r.dayOfBirth, r.monthOfBirth)
+        : pictureName(firstAndLast(r), given?.getDate(), given ? given.getMonth() + 1 : undefined),
     };
   });
 }
 
 type Photo = { name: string; buffer: ArrayBuffer; ext: string };
 
-/** Pictures are saved as PNG; a format the browser cannot decode is kept as it came. */
-async function asPng(blob: Blob): Promise<{ buffer: ArrayBuffer; ext: string }> {
-  const original = { buffer: await blob.arrayBuffer(), ext: blob.type.split("/")[1]?.replace("jpeg", "jpg") || "jpg" };
-  if (blob.type === "image/png") return original;
-  try {
-    const bitmap = await createImageBitmap(blob);
-    const canvas = document.createElement("canvas");
-    canvas.width = bitmap.width;
-    canvas.height = bitmap.height;
-    canvas.getContext("2d")!.drawImage(bitmap, 0, 0);
-    bitmap.close();
-    const png = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, "image/png"));
-    return png ? { buffer: await png.arrayBuffer(), ext: "png" } : original;
-  } catch {
-    return original;
-  }
-}
-
+/** A picture is saved in the format it was uploaded in. */
 async function fetchPicture(url: string) {
   try {
     // The picture storage sends no CORS headers, so the browser reads pictures through this app's own proxy.
     const response = await fetch(`/.netlify/functions/image-proxy?url=${encodeURIComponent(url)}`);
     if (!response.ok) return null;
     const blob = await response.blob();
-    return blob.type.startsWith("image/") ? await asPng(blob) : null;
+    if (!blob.type.startsWith("image/")) return null;
+    const ext = blob.type.split("/")[1].replace("jpeg", "jpg").replace("svg+xml", "svg");
+    return { buffer: await blob.arrayBuffer(), ext };
   } catch {
     return null;
   }
@@ -135,7 +127,7 @@ async function collectPhotos(rows: ExportRow[]): Promise<{ photos: Photo[]; fail
       const base = batch[i]["_pictureName"];
       const count = (used.get(base.toLowerCase()) ?? 0) + 1;
       used.set(base.toLowerCase(), count);
-      photos.push({ name: count > 1 ? `${base} (${count})` : base, ...picture });
+      photos.push({ name: count > 1 ? `${base}_${count}` : base, ...picture });
     });
   }
   return { photos, failed };
@@ -150,14 +142,16 @@ function save(blob: Blob, filename: string) {
   URL.revokeObjectURL(url);
 }
 
-/** The document and a "photos" folder in one ZIP file. */
+/** One ZIP holding one folder: the document, and a "photos" folder beside it. */
 async function downloadAsZip(docBlob: Blob, docFilename: string, photos: Photo[]) {
   const JSZip = (await import("jszip")).default;
   const zip = new JSZip();
-  zip.file(docFilename, docBlob);
-  const folder = zip.folder("photos")!;
+  const name = docFilename.replace(/\.[^.]+$/, "");
+  const outer = zip.folder(name)!;
+  outer.file(docFilename, docBlob);
+  const folder = outer.folder("photos")!;
   for (const p of photos) folder.file(`${p.name}.${p.ext}`, p.buffer);
-  save(await zip.generateAsync({ type: "blob" }), `${docFilename.replace(/\.[^.]+$/, "")}.zip`);
+  save(await zip.generateAsync({ type: "blob" }), `${name}.zip`);
 }
 
 export async function exportCelebrants(format: ExportFormat, rows: ExportRow[], filename: string): Promise<ExportResult> {
