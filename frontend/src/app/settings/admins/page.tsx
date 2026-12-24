@@ -7,7 +7,7 @@ import ActionDropdown from "@/components/ui/ActionDropdown";
 import AddAdminModal from "@/components/user-management/AddAdminModal";
 import DeleteConfirmModal from "@/components/user-management/DeleteConfirmModal";
 import {
-  getAdminUsers,
+  getReadableAdminUsers,
   assignAdmin,
   assignSuperAdmin,
   removeAdmin,
@@ -33,6 +33,7 @@ export default function AdminUsersPage() {
   const [admins, setAdmins] = useState<AdminResponse[]>([]);
   const [loading, setLoading] = useState(true);
   const [apiError, setApiError] = useState("");
+  const [unreadable, setUnreadable] = useState(0);
 
   const [showAddModal, setShowAddModal] = useState(false);
   const [addType, setAddType] = useState<"ADMIN" | "SUPER_ADMIN">("ADMIN");
@@ -50,8 +51,9 @@ export default function AdminUsersPage() {
     setLoading(true);
     setApiError("");
     try {
-      const res = await getAdminUsers(0, 100);
-      setAdmins(res.content ?? []);
+      const res = await getReadableAdminUsers();
+      setAdmins(res.admins);
+      setUnreadable(res.unreadable);
     } catch (err) {
       setApiError(err instanceof Error ? err.message : "Failed to load admin users.");
     } finally {
@@ -181,6 +183,13 @@ export default function AdminUsersPage() {
           <button className="font-medium underline" onClick={fetchAdmins}>
             Retry
           </button>
+        </div>
+      )}
+
+      {unreadable > 0 && (
+        <div className="mb-4 rounded-lg border border-amber-200 bg-amber-50 dark:bg-amber-900/20 px-4 py-3 text-sm text-amber-800 dark:text-amber-300">
+          {unreadable === 1 ? "1 admin account is" : `${unreadable} admin accounts are`} not shown because the server could not load{" "}
+          {unreadable === 1 ? "it" : "them"}. Please report this to the backend team.
         </div>
       )}
 

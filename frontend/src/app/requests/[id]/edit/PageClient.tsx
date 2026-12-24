@@ -6,7 +6,7 @@ import DashboardLayout from "@/components/layout/DashboardLayout";
 import PageHeader from "@/components/ui/PageHeader";
 import Button from "@/components/ui/Button";
 import { SelectField, TextAreaField } from "@/components/ui/FormField";
-import { getRequest, changeRequestStatus, getAdminUsers, type AdminResponse } from "@/lib/api";
+import { getRequest, changeRequestStatus, getReadableAdminUsers, type AdminResponse } from "@/lib/api";
 
 const STATUS_OPTIONS = [
   { label: "Received",    value: "RECEIVED"    },
@@ -50,11 +50,11 @@ export default function EditRequestClient() {
   const populate = useCallback(async () => {
     if (!id || id.startsWith("req-")) return;
     try {
-      const [data, adminPage] = await Promise.all([
+      const [data, adminList] = await Promise.all([
         getRequest(id),
-        getAdminUsers(0, 100),
+        getReadableAdminUsers(),
       ]);
-      setAdmins(adminPage.content ?? []);
+      setAdmins(adminList.admins);
       setFormData({
         subject:     data.subject ?? "",
         category:    data.requestType ?? "",

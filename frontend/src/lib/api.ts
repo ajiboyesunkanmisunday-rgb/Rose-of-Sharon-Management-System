@@ -2470,6 +2470,34 @@ export async function getAdminUsers(
   );
 }
 
+/**
+ * Every admin account that the server can return. One faulty account makes the server answer the whole
+ * list with an error, so after a failure the accounts are read one at a time and the faulty ones counted.
+ */
+export async function getReadableAdminUsers(): Promise<{ admins: AdminResponse[]; unreadable: number }> {
+  try {
+    return { admins: (await getAdminUsers(0, 100)).content ?? [], unreadable: 0 };
+  } catch (error) {
+    // the first account may be the faulty one, so the total is taken from whichever of two loads
+    const probes = await Promise.allSettled([getAdminUsers(0, 1), getAdminUsers(1, 1)]);
+    const total = probes.find((p) => p.status === "fulfilled")?.value.totalElements;
+    if (!total) throw error;
+    const admins: AdminResponse[] = [];
+    let unreadable = 0;
+    for (let start = 0; start < total; start += 8) {
+      const batch = await Promise.allSettled(
+        Array.from({ length: Math.min(8, total - start) }, (_, i) => getAdminUsers(start + i, 1)),
+      );
+      for (const result of batch) {
+        if (result.status === "fulfilled") admins.push(...(result.value.content ?? []));
+        else unreadable += 1;
+      }
+    }
+    if (admins.length === 0) throw error;
+    return { admins, unreadable };
+  }
+}
+
 // ─── Workers-in-Training ─────────────────────────────────────────────────────
 
 // ─── Sub-document types (shared by WiT and SoD full responses) ────────────────
