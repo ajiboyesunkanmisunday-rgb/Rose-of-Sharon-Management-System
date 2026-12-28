@@ -25,6 +25,18 @@ async function allNotes(userId: string): Promise<NoteResponse[]> {
   }
 }
 
+/** The server now and then fails on a single request, so a person's logs are asked for up to three times. */
+async function logsFor(userId: string): Promise<NoteResponse[] | null> {
+  for (let attempt = 0; attempt < 3; attempt += 1) {
+    try {
+      return await allNotes(userId);
+    } catch {
+      await new Promise((resolve) => setTimeout(resolve, 500));
+    }
+  }
+  return null;
+}
+
 const kind = (n: NoteResponse) => {
   const category = (n.noteCategory ?? n.type ?? n.otherNoteCategory ?? "").toUpperCase();
   return category.includes("CALL") ? "call" : category.includes("VISIT") ? "visit" : "other";
@@ -152,7 +164,7 @@ export async function exportEventFirstTimers(
   let withoutLogs = 0;
   for (let start = 0; start < people.length; start += AT_ONCE) {
     const batch = people.slice(start, start + AT_ONCE);
-    const logs = await Promise.all(batch.map((p) => allNotes(p.id).catch(() => null)));
+    const logs = await Promise.all(batch.map((p) => logsFor(p.id)));
     batch.forEach((p, i) => {
       if (!logs[i]) withoutLogs += 1;
       rows.push(toRow(p, logs[i], start + i + 1));
