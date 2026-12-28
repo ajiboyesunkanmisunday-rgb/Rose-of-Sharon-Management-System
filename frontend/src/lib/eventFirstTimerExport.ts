@@ -40,8 +40,11 @@ function noteLine(n: NoteResponse) {
 const dayMonth = (day?: number, month?: number, year?: number) =>
   day && month ? [`${day} ${monthName(month, "long")}`, year].filter(Boolean).join(" ") : "";
 
-const nameOf = (person?: string | { firstName?: string; lastName?: string }) =>
-  typeof person === "object" ? [person.firstName, person.lastName].filter(Boolean).join(" ") : (person ?? "");
+// the server sends null, not a missing field, for a person with no spouse or follow-up officer
+const nameOf = (person?: string | { firstName?: string; lastName?: string } | null) => {
+  if (!person) return "";
+  return typeof person === "string" ? person : [person.firstName, person.lastName].filter(Boolean).join(" ");
+};
 
 const words = (value?: string) => (value ? value.charAt(0) + value.slice(1).toLowerCase().replace(/_/g, " ") : "");
 
