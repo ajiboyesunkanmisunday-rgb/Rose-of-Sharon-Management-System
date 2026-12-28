@@ -121,7 +121,7 @@ async function pdfFile(rows: Row[], title: string) {
 
 /**
  * Saves every first timer of one event, with their notes, call log and visit log.
- * `onScreen` is used on a server that does not provide the event's first-timer list.
+ * `onScreen`, the list that came with the event, is used when the server cannot give its first-timer list.
  */
 export async function exportEventFirstTimers(
   format: FirstTimerFormat,
@@ -135,8 +135,13 @@ export async function exportEventFirstTimers(
     people = list.people;
     if (people.length < list.total) warnings.push(`Only ${people.length} of ${list.total} first timers could be loaded.`);
   } catch (error) {
-    if ((error as { status?: number }).status !== 404) throw error;
+    const status = (error as { status?: number }).status ?? 0;
+    // 404: this server has no such list. 500 and above: the list exists but is failing.
+    if (status !== 404 && status < 500) throw error;
     people = onScreen;
+    if (status >= 500) {
+      warnings.push("The server could not give its first-timer list, so the file was made from the event's own list. It has no typed notes, visiting status, how they heard about the church or service feedback. Please report this to the backend team.");
+    }
   }
   if (people.length === 0) return { count: 0, warnings };
 
