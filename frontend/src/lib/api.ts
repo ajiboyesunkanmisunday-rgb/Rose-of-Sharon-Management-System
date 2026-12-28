@@ -289,7 +289,7 @@ async function apiFetchNetwork<T>(
       errorMessage = `Request failed (${status})`;
     }
 
-    throw new Error(errorMessage);
+    throw Object.assign(new Error(errorMessage), { status });
   }
 
   // Some endpoints return empty body on success; some return malformed JSON
@@ -1232,6 +1232,52 @@ export async function createEvent(
     method: "POST",
     body: JSON.stringify(body),
   });
+}
+
+export interface EventFirstTimer {
+  id: string;
+  firstName?: string;
+  middleName?: string;
+  lastName?: string;
+  email?: string;
+  sex?: string;
+  street?: string;
+  city?: string;
+  state?: string;
+  country?: string;
+  countryCode?: string;
+  phoneNumber?: string;
+  dayOfBirth?: number;
+  monthOfBirth?: number;
+  yearOfBirth?: number;
+  dayOfWedding?: number;
+  monthOfWedding?: number;
+  yearOfWedding?: number;
+  maritalStatus?: string;
+  // spouse and assignedFollowUp are names in the first-timer list and person records in the event itself
+  spouse?: string | UserBasicResponse;
+  occupation?: string;
+  assignedFollowUp?: string | UserResponse;
+  noOfCalls?: number;
+  noOfVisits?: number;
+  notes?: string[];
+  isVisiting?: boolean;
+  mediumOfInvitation?: string;
+  serviceRating?: number;
+  favouritePartOfService?: string;
+  fromOnline?: boolean;
+}
+
+/** The first timers of one event, from every page the server reports. */
+export async function getEventFirstTimers(eventId: string): Promise<{ people: EventFirstTimer[]; total: number }> {
+  const path = `/api/v1/events/${encodeURIComponent(eventId)}/first-timers`;
+  const first = await apiFetch<CustomPageResponse<EventFirstTimer>>(path);
+  const people = new Map(first.content.map((p) => [p.id, p]));
+  for (let page = 0; first.hasNext && page < first.totalPages; page += 1) {
+    const next = await apiFetch<CustomPageResponse<EventFirstTimer>>(`${path}?pageNo=${page}&pageSize=${first.size}`);
+    for (const p of next.content) people.set(p.id, p);
+  }
+  return { people: [...people.values()], total: first.totalElements ?? people.size };
 }
 
 export async function getEvent(id: string): Promise<EventResponse> {

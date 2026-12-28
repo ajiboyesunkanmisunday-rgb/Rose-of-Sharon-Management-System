@@ -133,7 +133,7 @@ async function collectPhotos(rows: ExportRow[]): Promise<{ photos: Photo[]; fail
   return { photos, failed };
 }
 
-function save(blob: Blob, filename: string) {
+export function save(blob: Blob, filename: string) {
   const url = URL.createObjectURL(blob);
   const link = document.createElement("a");
   link.href = url;

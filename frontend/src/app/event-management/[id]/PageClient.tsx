@@ -14,6 +14,7 @@ import {
   type EventResponse,
   type UserResponse,
 } from "@/lib/api";
+import { exportEventFirstTimers, type FirstTimerFormat } from "@/lib/eventFirstTimerExport";
 import Breadcrumbs from "@/components/ui/Breadcrumbs";
 import { SkeletonProfile } from "@/components/ui/Skeleton";
 
@@ -87,6 +88,8 @@ export default function EventDetailClient() {
   const [showQRModal,        setShowQRModal]        = useState(false);
   const [showBroadcastModal, setShowBroadcastModal] = useState(false);
   const [cancelling,         setCancelling]         = useState(false);
+  const [exporting,          setExporting]          = useState(false);
+  const [exportNote,         setExportNote]         = useState("");
 
   // ── Load event ─────────────────────────────────────────────────────────────
   useEffect(() => {
@@ -123,6 +126,20 @@ export default function EventDetailClient() {
   // event.secondTimers = second-timers who returned on this event's date
   const firstTimers:  UserResponse[] = event?.firstTimers  ?? [];
   const secondTimers: UserResponse[] = event?.secondTimers ?? [];
+
+  const handleExport = async (format: FirstTimerFormat) => {
+    if (!event) return;
+    setExporting(true);
+    setExportNote("");
+    try {
+      const { count, warnings } = await exportEventFirstTimers(format, { id, title: event.title, date: event.date ?? "" }, firstTimers);
+      setExportNote(count === 0 ? "There are no first timers to export for this event." : warnings.join(" "));
+    } catch (err) {
+      setExportNote(err instanceof Error ? `The export failed: ${err.message}` : "The export failed. Please try again.");
+    } finally {
+      setExporting(false);
+    }
+  };
 
   // ── Loading / error states ─────────────────────────────────────────────────
   if (loadingEvent || isPlaceholder(id)) {
@@ -275,12 +292,21 @@ export default function EventDetailClient() {
       </div>
 
       {/* ── Attendance header ────────────────────────────────────────────── */}
-      <div className="mb-2 flex items-center justify-between">
+      <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
         <h3 className="text-base font-bold text-[#111827] dark:text-slate-100">Attendance</h3>
-        <p className="text-xs text-[#6B7280] dark:text-slate-400">
-          Showing visitors registered on <span className="font-medium">{fmtDate(event.date)}</span>
-        </p>
+        <div className="flex flex-wrap items-center justify-end gap-2">
+          <p className="text-xs text-[#6B7280] dark:text-slate-400">
+            Showing visitors registered on <span className="font-medium">{fmtDate(event.date)}</span>
+          </p>
+          <Button variant="secondary" onClick={() => handleExport("excel")} disabled={exporting}>
+            {exporting ? "Exporting…" : "Export First Timers (Excel)"}
+          </Button>
+          <Button variant="secondary" onClick={() => handleExport("pdf")} disabled={exporting}>
+            PDF
+          </Button>
+        </div>
       </div>
+      {exportNote && <p role="status" className="mb-3 text-sm text-amber-700 dark:text-amber-300">{exportNote}</p>}
 
       {/* ── Tabs ──────────────────────────────────────────────────────────── */}
       <div className="mb-4 flex items-center gap-6 overflow-x-auto border-b border-[#E5E7EB] dark:border-slate-700">
